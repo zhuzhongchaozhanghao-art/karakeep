@@ -15,7 +15,7 @@ import {
   parseSubprocessOutputSchema,
 } from "../workers/utils/html/parseHtmlSubprocessIpc";
 import type { ReaderViewAssessment } from "../workers/utils/html/readerViewAssessment";
-import { getSiteAdapters } from "../workers/utils/html/sites";
+import { getSiteAdaptersForHtml } from "../workers/utils/html/sites";
 
 // Redirect all log output to stderr so it doesn't interfere with the JSON protocol on stdout.
 logger.clear();
@@ -31,14 +31,10 @@ async function main() {
     JSON.parse(Buffer.concat(chunks).toString()),
   );
   const { htmlPath, url, jobId, metadataOnly } = input;
-  const siteAdapters = getSiteAdapters(url);
-  const [{ htmlContent, replacementCount, replacedBytes }, metascraperParser] =
-    await Promise.all([
-      readFile(htmlPath, "utf8").then((rawHtml) =>
-        preprocessHtmlForMetadata(rawHtml),
-      ),
-      buildMetascraperParser(siteAdapters),
-    ]);
+  const { htmlContent, replacementCount, replacedBytes } =
+    preprocessHtmlForMetadata(await readFile(htmlPath, "utf8"));
+  const siteAdapters = getSiteAdaptersForHtml(url, htmlContent);
+  const metascraperParser = await buildMetascraperParser(siteAdapters, url);
   if (replacementCount > 0) {
     logger.info(
       `[Crawler][${jobId}] Replaced ${replacementCount} embedded audio/video data URIs (${replacedBytes} bytes) before parsing.`,

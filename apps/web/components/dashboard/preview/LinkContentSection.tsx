@@ -114,9 +114,22 @@ export function useLinkSection(bookmark: ZBookmark) {
     availableRenderers.length === 0 &&
     bookmark.content.type === BookmarkTypes.LINK
   ) {
-    if (bookmark.content.preferredPreview === "screenshot") {
+    const link = bookmark.content;
+    const hasPrecrawledArchive = !!link.precrawledArchiveAssetId;
+    const readerNotSuitable =
+      link.readerViewStatus === "unavailable" ||
+      link.readerViewStatus === "not_readable" ||
+      link.preferredPreview === "overview" ||
+      link.preferredPreview === "screenshot" ||
+      (link.crawlStatus === "failure" &&
+        !link.htmlContent &&
+        !link.contentAssetId);
+
+    if (hasPrecrawledArchive && readerNotSuitable) {
+      defaultSection = "archive";
+    } else if (link.preferredPreview === "screenshot") {
       defaultSection = "screenshot";
-    } else if (bookmark.content.preferredPreview === "overview") {
+    } else if (link.preferredPreview === "overview") {
       defaultSection = "overview";
     }
   }
@@ -154,6 +167,26 @@ export default function LinkContentSection({
   const { section, setSection, availableRenderers } = useLinkSection(bookmark);
   const readingAreaRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
+  const autoArchiveFallbackRef = useRef<string | null>(null);
+  const hasPrecrawledArchive =
+    bookmark.content.type === BookmarkTypes.LINK &&
+    !!bookmark.content.precrawledArchiveAssetId;
+  const handleMissingReaderContent = useCallback(() => {
+    if (
+      hasPrecrawledArchive &&
+      autoArchiveFallbackRef.current !== bookmark.id
+    ) {
+      autoArchiveFallbackRef.current = bookmark.id;
+      void setSection("archive");
+    }
+  }, [hasPrecrawledArchive, bookmark.id, setSection]);
+  const handleSelectSection = useCallback(
+    (nextSection: string) => {
+      autoArchiveFallbackRef.current = bookmark.id;
+      void setSection(nextSection);
+    },
+    [bookmark.id, setSection],
+  );
   const chromeBottom = useCallback(
     () => readingAreaRef.current?.getBoundingClientRect().top ?? 0,
     [],
@@ -209,6 +242,9 @@ export default function LinkContentSection({
           // Reaches past the reading area's padding, to both of its edges.
           progressBarClassName="-mx-3 sm:-mx-6"
           progressBarAlwaysVisible
+          onMissingContent={
+            hasPrecrawledArchive ? handleMissingReaderContent : undefined
+          }
         />
       </div>
     );
@@ -225,7 +261,7 @@ export default function LinkContentSection({
       <SavedPageOverview
         link={bookmark.content}
         title={bookmark.title}
-        onSelectSection={setSection}
+        onSelectSection={handleSelectSection}
       />
     );
   }
@@ -241,7 +277,7 @@ export default function LinkContentSection({
         columnRef={columnRef}
         anchorBottom={chromeBottom}
         originalUrl={originalUrl}
-        onSelectSection={setSection}
+        onSelectSection={handleSelectSection}
         onShowContent={onShowContent}
       />
       {section === "archive" && (

@@ -102,6 +102,7 @@ import {
   resolveMetadata,
 } from "./utils/html/metadataResolver";
 import { applyChallengePageAssessment } from "./utils/html/readerViewAssessment";
+import { getSiteAdapters } from "./utils/html/sites";
 
 const crawler: Crawler = serverConfig.sandbox.url
   ? remoteCrawler
@@ -813,11 +814,21 @@ const crawlAndParseUrl = traced(
         `The rendered page redirected to the site root; preferring preflight probe metadata.`,
       );
     }
-    const meta = resolveMetadata(
-      renderMeta,
-      probeMetadata,
-      renderBlocked || renderRedirectedToRoot,
+    const preferProbe = renderBlocked || renderRedirectedToRoot;
+    const meta = resolveMetadata(renderMeta, probeMetadata, preferProbe);
+    const contentImageAdapter = getSiteAdapters(ctx.url).find((adapter) =>
+      adapter.useContentImagesOnly?.(ctx.url),
     );
+    const trustedContentMeta = preferProbe
+      ? probeMetadata
+      : contentImageAdapter?.useContentImagesOnly?.(browserUrl)
+        ? renderMeta
+        : null;
+    if (contentImageAdapter) {
+      // A generic fallback can bring back the social card or an image from a
+      // redirect target. A parsed topic with no content image has no cover.
+      meta.image = trustedContentMeta?.image ?? null;
+    }
     const finalReaderViewAssessment = applyChallengePageAssessment(
       readerViewAssessment,
       renderIsChallengePage,
@@ -943,6 +954,13 @@ const crawlAndParseUrl = traced(
       }
       if (imageAssetInfo) {
         updateAsset(oldAssets.imageAssetId, imageAssetInfo, txn);
+        assetIdsToDelete.push(oldAssets.imageAssetId);
+      } else if (
+        contentImageAdapter &&
+        trustedContentMeta &&
+        oldAssets.imageAssetId
+      ) {
+        txn.delete(assets).where(eq(assets.id, oldAssets.imageAssetId)).run();
         assetIdsToDelete.push(oldAssets.imageAssetId);
       }
       if (htmlContentAssetInfo.result === "stored") {
