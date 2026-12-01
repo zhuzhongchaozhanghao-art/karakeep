@@ -30,38 +30,46 @@ export default function TagList({
   }
   return (
     <>
-      {bookmark.tags.map((t) => (
-        <div key={t.id} className={className}>
-          {isOwner ? (
-            <Link
-              key={t.id}
-              className={cn(
-                badgeVariants({ variant: "secondary" }),
-                CARD_TAG_CLASS,
-                "hover:bg-accent hover:text-foreground",
-                // 44px to tap on phones, without looking any bigger. The row of
-                // tags doesn't clip vertically there, see CARD_TAG_ROW_CLASS.
-                "relative max-sm:after:absolute max-sm:after:left-1/2 max-sm:after:top-1/2 max-sm:after:h-11 max-sm:after:w-full max-sm:after:min-w-11 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:content-['']",
-              )}
-              href={`/dashboard/tags/${t.id}`}
-              // A card's tab stops are its title and its menu
-              tabIndex={-1}
-            >
-              {t.name}
-            </Link>
-          ) : (
-            <span
-              key={t.id}
-              className={cn(
-                badgeVariants({ variant: "secondary" }),
-                CARD_TAG_CLASS,
-              )}
-            >
-              {t.name}
-            </span>
-          )}
-        </div>
-      ))}
+      {bookmark.tags.map((t) => {
+        const isAi = t.attachedBy === "ai";
+        const aiClasses = isAi
+          ? "border-indigo-400/25 bg-[var(--kk-accent-soft)] text-indigo-500 dark:text-[#b4bcf8]"
+          : "";
+        return (
+          <div key={t.id} className={className}>
+            {isOwner ? (
+              <Link
+                key={t.id}
+                className={cn(
+                  badgeVariants({ variant: "secondary" }),
+                  CARD_TAG_CLASS,
+                  aiClasses,
+                  "hover:border-[var(--kk-border-strong)] hover:text-foreground",
+                  // 44px to tap on phones, without looking any bigger. The row of
+                  // tags doesn't clip vertically there, see CARD_TAG_ROW_CLASS.
+                  "relative max-sm:after:absolute max-sm:after:left-1/2 max-sm:after:top-1/2 max-sm:after:h-11 max-sm:after:w-full max-sm:after:min-w-11 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:content-['']",
+                )}
+                href={`/dashboard/tags/${t.id}`}
+                // A card's tab stops are its title and its menu
+                tabIndex={-1}
+              >
+                {isAi ? `✦ ${t.name}` : `#${t.name}`}
+              </Link>
+            ) : (
+              <span
+                key={t.id}
+                className={cn(
+                  badgeVariants({ variant: "secondary" }),
+                  CARD_TAG_CLASS,
+                  aiClasses,
+                )}
+              >
+                {isAi ? `✦ ${t.name}` : `#${t.name}`}
+              </span>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }

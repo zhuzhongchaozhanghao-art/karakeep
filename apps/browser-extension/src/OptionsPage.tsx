@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Laptop, LogOut, Moon, Sun, SunMoon } from "lucide-react";
+import { X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { PopupHeader } from "./components/PopupHeader";
-import { Button } from "./components/ui/button";
-import { Input } from "./components/ui/input";
+import {
+  HeaderIconButton,
+  PopupFooter,
+  PopupHeader,
+} from "./components/PopupHeader";
 import { Switch } from "./components/ui/switch";
 import Spinner from "./Spinner";
+import { cn } from "./utils/css";
+import { useExtT } from "./utils/i18n";
 import {
   hasHostPermission,
   removeHostPermission,
@@ -16,15 +20,8 @@ import {
 import usePluginSettings, {
   DEFAULT_BADGE_CACHE_EXPIRE_MS,
 } from "./utils/settings";
-import { cn } from "./utils/css";
 import { useTheme } from "./utils/ThemeProvider";
 import { useTRPC } from "./utils/trpc";
-
-const THEME_OPTIONS = [
-  { value: "light", icon: Sun, label: "Light mode" },
-  { value: "dark", icon: Moon, label: "Dark mode" },
-  { value: "system", icon: Laptop, label: "System mode" },
-] as const;
 
 export default function OptionsPage() {
   const api = useTRPC();
@@ -33,10 +30,8 @@ export default function OptionsPage() {
   const location = useLocation();
   const { settings, setSettings } = usePluginSettings();
   const { setTheme, theme } = useTheme();
+  const { t, lang } = useExtT();
 
-  // `<all_urls>` is an optional host permission that the user grants when they
-  // opt in to client-side crawling. Keep the switch in sync with whether it's
-  // actually granted (it can be revoked from the browser's extension settings).
   const [hostPermissionGranted, setHostPermissionGranted] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -53,8 +48,6 @@ export default function OptionsPage() {
 
   const onToggleClientSideCrawling = async (checked: boolean) => {
     if (checked) {
-      // Must run synchronously off the user gesture — don't await anything else
-      // before requesting the permission.
       const granted = await requestHostPermission();
       if (!granted) {
         return;
@@ -84,28 +77,26 @@ export default function OptionsPage() {
 
   useEffect(() => {
     invalidateWhoami();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
   let accountLabel: React.ReactNode;
   if (whoAmIError) {
     if (whoAmIError.data?.code == "UNAUTHORIZED") {
-      accountLabel = "Not signed in";
+      accountLabel = t("not_signed_in");
     } else {
       accountLabel = (
-        <span className="text-destructive">
-          Something went wrong: {whoAmIError.message}
+        <span className="text-red-400">
+          {t("something_went_wrong")}: {whoAmIError.message}
         </span>
       );
     }
   } else if (whoami) {
     accountLabel = whoami.email;
   } else {
-    accountLabel = <Spinner className="size-4 text-muted-foreground" />;
+    accountLabel = <Spinner className="size-3.5 text-[var(--kk-text-3)]" />;
   }
 
-  // Opened from the popup's header: return to that screen. Going to "/" would
-  // re-run the save flow for the active tab. Otherwise (e.g. right after
-  // sign-in) "/" is where the user wants to go next.
   const onBack = () => {
     if ((location.state as { canGoBack?: boolean } | null)?.canGoBack) {
       navigate(-1);
@@ -123,156 +114,198 @@ export default function OptionsPage() {
     navigate("/signin");
   };
 
+  const themeOptions = [
+    { value: "light", label: t("theme_light") },
+    { value: "dark", label: t("theme_dark") },
+    { value: "system", label: t("theme_system") },
+  ] as const;
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col bg-[var(--kk-s1)] text-[var(--kk-text-1)]">
       <PopupHeader
-        title="Settings"
+        title={t("settings")}
         onBack={location.key !== "default" ? onBack : undefined}
-      />
+      >
+        <HeaderIconButton label={t("close")} onClick={() => window.close()}>
+          <X className="size-3.5" />
+        </HeaderIconButton>
+      </PopupHeader>
 
-      <SettingsSection title="Account">
-        <div className="flex items-center gap-3 px-3 py-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium uppercase">
-            {whoami?.email?.[0] ?? "?"}
+      <div className="flex flex-col gap-3 p-3">
+        <SettingsSection title={t("account_and_server")}>
+          <div className="flex items-center justify-between gap-2.5 px-2.5 py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="grid size-7 shrink-0 place-items-center rounded-[6px] border border-[var(--kk-border)] bg-[var(--kk-s3)] text-[11px] font-semibold uppercase text-[var(--kk-text-1)]">
+                {whoami?.email?.[0] ?? "?"}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-medium text-[var(--kk-text-1)]">
+                  {accountLabel}
+                </div>
+                <div className="truncate font-mono text-[10.5px] text-[var(--kk-text-3)]">
+                  {settings.address}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[5px] border border-[var(--kk-border)] bg-[var(--kk-s3)] px-2 text-[11px] font-medium text-[var(--kk-text-1)] transition-colors hover:border-[var(--kk-border-strong)] hover:bg-[var(--kk-s4)]"
+            >
+              {t("sign_out")}
+            </button>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium">{accountLabel}</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {settings.address}
-            </span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 px-2.5"
-            onClick={onLogout}
-          >
-            <LogOut className="size-3.5" />
-            Sign out
-          </Button>
-        </div>
-      </SettingsSection>
+        </SettingsSection>
 
-      <SettingsSection title="Saving">
-        <SettingsRow
-          label="Auto-save on open"
-          description="Save the page as soon as you open the extension. When off, you'll confirm first."
-        >
-          <Switch
-            checked={settings.autoSave}
-            onCheckedChange={(checked) =>
-              setSettings((s) => ({ ...s, autoSave: checked }))
-            }
-          />
-        </SettingsRow>
-        <SettingsRow
-          label="Client-side crawling"
-          description="Capture the page in your browser, exactly as you see it. Slower, and needs permission to read pages you save."
-        >
-          <Switch
-            checked={clientSideCrawlingEnabled}
-            onCheckedChange={onToggleClientSideCrawling}
-          />
-        </SettingsRow>
-        {clientSideCrawlingEnabled && (
+        <SettingsSection title={t("saving_behavior")}>
           <SettingsRow
-            label="Include images"
-            description="Makes the upload slower."
-            inset
+            label={t("auto_save_on_open")}
+            description={t("auto_save_on_open_desc")}
           >
             <Switch
-              checked={settings.singleFileIncludeImages}
+              checked={settings.autoSave}
               onCheckedChange={(checked) =>
-                setSettings((s) => ({ ...s, singleFileIncludeImages: checked }))
+                setSettings((s) => ({ ...s, autoSave: checked }))
               }
             />
           </SettingsRow>
-        )}
-      </SettingsSection>
-
-      <SettingsSection title="Toolbar badge">
-        <SettingsRow
-          label="Show badge on saved pages"
-          description="Mark the toolbar icon when the current page is already saved."
-        >
-          <Switch
-            checked={settings.showCountBadge}
-            onCheckedChange={(checked) =>
-              setSettings((s) => ({ ...s, showCountBadge: checked }))
-            }
-          />
-        </SettingsRow>
-        {settings.showCountBadge && (
           <SettingsRow
-            label="Cache badge status"
-            description="Fewer requests to your server, but the badge can be stale."
+            label={t("client_side_crawling")}
+            description={t("client_side_crawling_desc")}
           >
             <Switch
-              checked={settings.useBadgeCache}
-              onCheckedChange={(checked) =>
-                setSettings((s) => ({ ...s, useBadgeCache: checked }))
-              }
+              checked={clientSideCrawlingEnabled}
+              onCheckedChange={onToggleClientSideCrawling}
             />
           </SettingsRow>
-        )}
-        {settings.showCountBadge && settings.useBadgeCache && (
-          <SettingsRow label="Cache duration" inset>
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                min="1"
-                step="1"
-                value={settings.badgeCacheExpireMs / 1000}
-                onChange={(e) =>
+          {clientSideCrawlingEnabled && (
+            <SettingsRow
+              label={t("include_images")}
+              description={t("include_images_desc")}
+              inset
+            >
+              <Switch
+                checked={settings.singleFileIncludeImages}
+                onCheckedChange={(checked) =>
                   setSettings((s) => ({
                     ...s,
-                    badgeCacheExpireMs:
-                      parseInt(e.target.value) * 1000 ||
-                      DEFAULT_BADGE_CACHE_EXPIRE_MS,
+                    singleFileIncludeImages: checked,
                   }))
                 }
-                className="h-8 w-20 text-right"
               />
-              <span className="text-xs text-muted-foreground">sec</span>
+            </SettingsRow>
+          )}
+        </SettingsSection>
+
+        <SettingsSection title={t("toolbar_badge")}>
+          <SettingsRow
+            label={t("show_badge")}
+            description={t("show_badge_desc")}
+          >
+            <Switch
+              checked={settings.showCountBadge}
+              onCheckedChange={(checked) =>
+                setSettings((s) => ({ ...s, showCountBadge: checked }))
+              }
+            />
+          </SettingsRow>
+          {settings.showCountBadge && (
+            <SettingsRow
+              label={t("cache_badge")}
+              description={t("cache_badge_desc")}
+            >
+              <Switch
+                checked={settings.useBadgeCache}
+                onCheckedChange={(checked) =>
+                  setSettings((s) => ({ ...s, useBadgeCache: checked }))
+                }
+              />
+            </SettingsRow>
+          )}
+          {settings.showCountBadge && settings.useBadgeCache && (
+            <SettingsRow label={t("cache_duration")} inset>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={Math.round(settings.badgeCacheExpireMs / 1000)}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      badgeCacheExpireMs:
+                        parseInt(e.target.value, 10) * 1000 ||
+                        DEFAULT_BADGE_CACHE_EXPIRE_MS,
+                    }))
+                  }
+                  className="w-16 rounded-[5px] border border-[var(--kk-border-sub)] bg-[var(--kk-s1)] px-2 py-1 text-right font-mono text-xs text-[var(--kk-text-1)] outline-none focus:border-[var(--kk-border-strong)]"
+                />
+                <span className="text-[11px] text-[var(--kk-text-3)]">
+                  {t("seconds")}
+                </span>
+              </div>
+            </SettingsRow>
+          )}
+        </SettingsSection>
+
+        <SettingsSection title={t("appearance_and_lang")}>
+          <SettingsRow label={t("theme")}>
+            <div
+              role="group"
+              aria-label={t("theme")}
+              className="grid w-[166px] grid-cols-3 gap-0.5 rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s1)] p-0.5"
+            >
+              {themeOptions.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={theme === value}
+                  onClick={() => setTheme(value)}
+                  className={cn(
+                    "h-6 rounded-[4px] text-[11px] transition-colors",
+                    theme === value
+                      ? "bg-[var(--kk-s3)] font-medium text-[var(--kk-text-1)]"
+                      : "text-[var(--kk-text-3)] hover:text-[var(--kk-text-2)]",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </SettingsRow>
-        )}
-      </SettingsSection>
+          <SettingsRow label={t("language")}>
+            <div
+              role="group"
+              aria-label={t("language")}
+              className="grid w-[132px] grid-cols-2 gap-0.5 rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s1)] p-0.5"
+            >
+              {(["zh", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={lang === code}
+                  onClick={() =>
+                    setSettings((s) => ({ ...s, language: code }))
+                  }
+                  className={cn(
+                    "h-6 rounded-[4px] text-[11px] transition-colors",
+                    lang === code
+                      ? "bg-[var(--kk-s3)] font-medium text-[var(--kk-text-1)]"
+                      : "text-[var(--kk-text-3)] hover:text-[var(--kk-text-2)]",
+                  )}
+                >
+                  {code === "zh" ? t("lang_zh") : t("lang_en")}
+                </button>
+              ))}
+            </div>
+          </SettingsRow>
+        </SettingsSection>
+      </div>
 
-      <SettingsSection title="Appearance">
-        <SettingsRow
-          label={
-            <span className="flex items-center gap-2">
-              <SunMoon className="size-4 text-muted-foreground" />
-              Theme
-            </span>
-          }
-        >
-          <div
-            role="group"
-            aria-label="Theme"
-            className="flex items-center gap-0.5 rounded-md bg-muted p-0.5"
-          >
-            {THEME_OPTIONS.map(({ value, icon: Icon, label }) => (
-              <Button
-                key={value}
-                variant="ghost"
-                className={cn(
-                  "h-auto rounded px-2 py-1 text-muted-foreground focus:bg-background/60",
-                  theme === value &&
-                    "bg-background text-foreground shadow-sm hover:bg-background focus:bg-background",
-                )}
-                aria-pressed={theme === value}
-                aria-label={label}
-                title={label}
-                onClick={() => setTheme(value)}
-              >
-                <Icon className="size-3.5" />
-              </Button>
-            ))}
-          </div>
-        </SettingsRow>
-      </SettingsSection>
+      <PopupFooter
+        left={t("settings_auto_saved")}
+        right={lang === "zh" ? t("lang_zh") : t("lang_en")}
+      />
     </div>
   );
 }
@@ -285,11 +318,11 @@ function SettingsSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <section className="flex flex-col gap-1.5">
+      <h2 className="text-[11px] font-semibold text-[var(--kk-text-3)]">
         {title}
       </h2>
-      <div className="flex flex-col divide-y rounded-lg border bg-card">
+      <div className="flex flex-col divide-y divide-[var(--kk-border-sub)] overflow-hidden rounded-[7px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)]">
         {children}
       </div>
     </section>
@@ -310,14 +343,18 @@ function SettingsRow({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 px-3 py-2.5",
-        inset && "bg-muted/40 pl-6",
+        "flex items-center justify-between gap-3 px-2.5 py-2",
+        inset && "bg-white/[0.015] pl-5",
       )}
     >
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-medium">{label}</span>
+      <div className="flex min-w-0 flex-col">
+        <span className="text-xs font-medium text-[var(--kk-text-1)]">
+          {label}
+        </span>
         {description && (
-          <span className="text-xs text-muted-foreground">{description}</span>
+          <span className="mt-0.5 text-[10.5px] leading-snug text-[var(--kk-text-3)]">
+            {description}
+          </span>
         )}
       </div>
       <div className="shrink-0">{children}</div>

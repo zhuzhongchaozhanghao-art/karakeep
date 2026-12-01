@@ -87,6 +87,23 @@ function useDropTarget(listId: string, listName: string) {
   return { dropHighlight, onDragOver, onDragEnter, onDragLeave, onDrop };
 }
 
+const LIST_DOT_COLORS = [
+  "#818cf8",
+  "#a78bfa",
+  "#34d399",
+  "#f472b6",
+  "#60a5fa",
+  "#fb923c",
+];
+
+function getListAccentColor(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return LIST_DOT_COLORS[hash % LIST_DOT_COLORS.length];
+}
+
 function DroppableListSidebarItem({
   node,
   level,
@@ -108,66 +125,79 @@ function DroppableListSidebarItem({
     (node.item.userRole === "owner" || node.item.userRole === "editor");
   const { dropHighlight, onDragOver, onDragEnter, onDragLeave, onDrop } =
     useDropTarget(node.item.id, node.item.name);
+  const dotColor = getListAccentColor(node.item.id);
+  const isSmart = node.item.type === "smart";
 
   return (
     <SidebarItem
       collapseButton={
         node.children.length > 0 ? (
           <CollapsibleTriggerChevron
-            className="size-4"
+            className="ml-1 size-3.5 text-[var(--kk-text-3)]"
             open={open}
             aria-label={t(open ? "actions.collapse" : "actions.expand")}
           />
         ) : (
-          <span className="size-4" />
+          <span className="ml-1 size-3.5 shrink-0" />
         )
       }
       logo={
-        <span className="flex">
-          <span className="text-lg"> {node.item.icon}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span
+            className="size-1.5 shrink-0 rounded-full"
+            style={{ backgroundColor: dotColor }}
+          />
+          <span className="text-sm leading-none">{node.item.icon}</span>
         </span>
       }
       name={node.item.name}
       path={`/dashboard/lists/${node.item.id}`}
       className="group"
       right={
-        <ListOptions
-          onOpenChange={(isOpen) => {
-            if (isOpen) {
-              setSelectedListId(node.item.id);
-            } else {
-              setSelectedListId(null);
-            }
-          }}
-          list={node.item}
-        >
-          <Button
-            size="none"
-            variant="ghost"
-            className="relative"
-            aria-label={t("actions.more_options")}
-          >
-            <MoreHorizontal
-              className={cn(
-                "absolute inset-0 m-auto size-4 opacity-0 transition-opacity duration-100 group-hover:opacity-100",
-                selectedListId == node.item.id ? "opacity-100" : "opacity-0",
-              )}
-            />
-            <span
-              className={cn(
-                "px-2.5 text-xs font-light text-muted-foreground opacity-100 transition-opacity duration-100 group-hover:opacity-0",
-                selectedListId == node.item.id || numBookmarks === undefined
-                  ? "opacity-0"
-                  : "opacity-100",
-              )}
-            >
-              {numBookmarks}
+        <div className="flex shrink-0 items-center gap-1 pr-1">
+          {isSmart && (
+            <span className="rounded-[3px] border border-indigo-400/35 px-1 text-[9.5px] leading-[15px] text-indigo-400">
+              {t("workbench.smart_badge")}
             </span>
-          </Button>
-        </ListOptions>
+          )}
+          <ListOptions
+            onOpenChange={(isOpen) => {
+              if (isOpen) {
+                setSelectedListId(node.item.id);
+              } else {
+                setSelectedListId(null);
+              }
+            }}
+            list={node.item}
+          >
+            <Button
+              size="none"
+              variant="ghost"
+              className="relative h-6 min-w-6"
+              aria-label={t("actions.more_options")}
+            >
+              <MoreHorizontal
+                className={cn(
+                  "absolute inset-0 m-auto size-3.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100",
+                  selectedListId == node.item.id ? "opacity-100" : "opacity-0",
+                )}
+              />
+              <span
+                className={cn(
+                  "px-1.5 font-mono text-[10.5px] text-[var(--kk-text-3)] opacity-100 transition-opacity duration-100 group-hover:opacity-0",
+                  selectedListId == node.item.id || numBookmarks === undefined
+                    ? "opacity-0"
+                    : "opacity-100",
+                )}
+              >
+                {numBookmarks}
+              </span>
+            </Button>
+          </ListOptions>
+        </div>
       }
-      linkClassName="py-0.5 px-1"
-      style={{ marginLeft: `${level * 1}rem` }}
+      linkClassName="py-1 px-1"
+      style={{ marginLeft: `${level * 0.75}rem` }}
       dropHighlight={canDrop && dropHighlight}
       onDragOver={canDrop ? onDragOver : undefined}
       onDragEnter={canDrop ? onDragEnter : undefined}
@@ -222,34 +252,29 @@ export default function AllLists({
   }, [isViewingSharedList, sharedListsOpen]);
 
   return (
-    <ul className="sidebar-scrollbar max-h-full gap-y-2 overflow-auto text-sm">
-      <li className="flex justify-between pb-3">
-        <p className="pl-2 text-xs uppercase tracking-wider text-muted-foreground">
-          Lists
+    <ul className="space-y-0.5 text-[12.5px]">
+      <li className="flex items-center justify-between px-2 pb-1 pt-0.5">
+        <p className="text-[11px] font-semibold text-[var(--kk-text-3)]">
+          {t("common.lists")}
         </p>
         <EditListModal>
-          <button type="button" aria-label={t("lists.new_list")}>
-            <Plus
-              className="mr-2 size-4 text-muted-foreground"
-              strokeWidth={1.5}
-            />
+          <button
+            type="button"
+            aria-label={t("lists.new_list")}
+            title={t("lists.new_list")}
+            className="grid size-[18px] place-items-center rounded text-[var(--kk-text-3)] transition-colors hover:bg-[var(--kk-s3)] hover:text-[var(--kk-text-1)]"
+          >
+            <Plus className="size-3.5" strokeWidth={1.75} />
           </button>
         </EditListModal>
       </li>
       <SidebarItem
-        collapseButton={<span className="size-4" />}
-        logo={<span className="text-lg">📋</span>}
+        collapseButton={<span className="ml-1 size-3.5 shrink-0" />}
+        logo={<span className="text-sm leading-none">📋</span>}
         name={t("lists.all_lists")}
         path={`/dashboard/lists`}
-        linkClassName="py-0.5 px-1"
+        linkClassName="py-1 px-1"
         right={<InvitationNotificationBadge />}
-      />
-      <SidebarItem
-        collapseButton={<span className="size-4" />}
-        logo={<span className="text-lg">⭐️</span>}
-        name={t("lists.favourites")}
-        path={`/dashboard/favourites`}
-        linkClassName="py-0.5 px-1"
       />
 
       {/* Owned Lists */}

@@ -191,7 +191,7 @@ export default function SidebarVersion({
         href={releasePageUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-auto flex items-center border-t pt-2 text-sm text-muted-foreground hover:underline"
+        className="flex items-center text-[11px] text-[var(--kk-text-3)] hover:text-[var(--kk-text-1)] hover:underline"
       >
         {versionLabel}
       </Link>
@@ -200,14 +200,14 @@ export default function SidebarVersion({
 
   return (
     <>
-      <div className="mt-auto border-t pt-2">
+      <div>
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label={
             shouldNotify ? t("version.new_release_available") : undefined
           }
-          className="flex w-full items-center justify-between rounded-sm text-left text-sm text-muted-foreground transition hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex w-full items-center justify-between rounded-sm text-left text-[11px] text-[var(--kk-text-3)] transition hover:text-[var(--kk-text-1)] hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span aria-hidden={shouldNotify}>{versionLabel}</span>
           {shouldNotify && (

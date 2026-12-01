@@ -44,9 +44,11 @@ export default function SidebarItem({
   return (
     <li
       className={cn(
-        "relative flex justify-between rounded-lg text-sm transition-colors hover:bg-accent",
-        isActive ? "bg-accent/50 text-foreground" : "text-muted-foreground",
-        dropHighlight && "bg-accent ring-2 ring-primary",
+        "relative flex min-h-7 items-center justify-between rounded-[5px] text-[12.5px] transition-colors hover:bg-foreground/[0.045] hover:text-[var(--kk-text-1)]",
+        isActive
+          ? "bg-[var(--kk-s3)] font-medium text-[var(--kk-text-1)]"
+          : "text-[var(--kk-text-2)]",
+        dropHighlight && "bg-[var(--kk-accent-soft)] ring-1 ring-[var(--kk-accent)]",
         className,
       )}
       style={style}
@@ -60,7 +62,7 @@ export default function SidebarItem({
         <Link
           href={path}
           className={cn(
-            "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2",
+            "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-2 py-1",
             linkClassName,
           )}
         >

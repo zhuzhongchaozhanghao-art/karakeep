@@ -7,12 +7,13 @@ export const CARD_ICON_BUTTON_CLASS =
   "size-8 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 max-sm:size-11 [@media(pointer:coarse)]:size-11";
 
 export const CARD_TITLE_CLASS =
-  "line-clamp-2 flex-none shrink-0 overflow-hidden text-ellipsis text-base font-medium leading-snug [overflow-wrap:anywhere]";
+  "line-clamp-2 flex-none shrink-0 overflow-hidden text-ellipsis text-[13px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]";
 
 // A card's secondary text: the domain, the date and the tags.
-export const CARD_META_CLASS = "text-[13px] leading-5 text-foreground/70";
+export const CARD_META_CLASS =
+  "text-[11.5px] leading-5 text-[var(--kk-text-3)]";
 export const CARD_TAG_CLASS =
-  "text-nowrap text-[13px] font-normal leading-4 text-foreground/70";
+  "text-nowrap rounded-[4px] border border-[var(--kk-border-sub)] bg-[var(--kk-s3)] px-1.5 py-0.5 text-[10.5px] font-normal leading-3.5 text-[var(--kk-text-2)]";
 
 /** What a card shows while selecting. The click is the card's own overlay. */
 export function SelectionCheckbox({ checked }: { checked: boolean }) {

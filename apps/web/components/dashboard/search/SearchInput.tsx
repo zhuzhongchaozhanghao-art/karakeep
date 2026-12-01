@@ -202,7 +202,12 @@ const SearchInput = React.forwardRef<
     parsedValue.result === "full" && parsedValue.text.length === 0;
 
   return (
-    <div className={cn("relative flex-1", className)}>
+    <div
+      className={cn(
+        "relative flex-1 rounded-md border border-[var(--kk-border)] bg-[var(--kk-s2)] transition-colors focus-within:border-[var(--kk-border-strong)] focus-within:bg-[var(--kk-s3)]",
+        className,
+      )}
+    >
       <EditListModal
         open={newNestedListModalOpen}
         setOpen={setNewNestedListModalOpen}
@@ -211,13 +216,13 @@ const SearchInput = React.forwardRef<
           query: value,
         }}
       />
-      <div className="absolute inset-y-0 right-1.5 z-50 flex items-center gap-1">
+      <div className="absolute inset-y-0 right-1 z-50 flex items-center gap-1">
         {canSaveSearch ? (
           <Button
             onClick={() => setNewNestedListModalOpen(true)}
             size="none"
             variant="secondary"
-            className="h-7 px-2 text-xs"
+            className="h-5 px-1.5 text-[11px]"
           >
             {t("actions.save")}
           </Button>
@@ -228,11 +233,11 @@ const SearchInput = React.forwardRef<
           <Link
             href="https://docs.karakeep.com/help/search-query-language"
             target="_blank"
-            className="flex size-7 shrink-0 items-center justify-center rounded-md stroke-foreground transition-colors hover:bg-background/80"
+            className="flex size-5 shrink-0 items-center justify-center rounded stroke-foreground transition-colors hover:bg-[var(--kk-s4)]"
           >
             <QueryExplainerTooltip
               parsedSearchQuery={parsedValue}
-              className="text-muted-foreground"
+              className="text-[var(--kk-text-2)]"
             />
           </Link>
         )}
@@ -242,6 +247,11 @@ const SearchInput = React.forwardRef<
             onValueChange={(mode) => setSearchMode(mode, value)}
           />
         ) : null}
+        {!value && (
+          <kbd className="pointer-events-none hidden select-none rounded border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-1.5 py-px font-mono text-[10px] text-[var(--kk-text-3)] md:inline-block">
+            ⌘K
+          </kbd>
+        )}
       </div>
       <Command
         shouldFilter={false}
@@ -250,7 +260,7 @@ const SearchInput = React.forwardRef<
       >
         <Popover open={isPopoverVisible}>
           <PopoverTrigger asChild>
-            <div className="relative">
+            <div className="relative [&_[cmdk-input-wrapper]]:border-b-0 [&_[cmdk-input-wrapper]]:px-2.5 [&_[cmdk-input-wrapper]_svg]:size-3.5 [&_[cmdk-input-wrapper]_svg]:text-[var(--kk-text-3)]">
               <CommandInput
                 ref={inputRef}
                 placeholder={t(SEARCH_PLACEHOLDERS[searchMode])}
@@ -261,10 +271,10 @@ const SearchInput = React.forwardRef<
                 onFocus={handleFocus}
                 onBlur={handleBlur}
                 className={cn(
-                  "h-10",
-                  semanticSearchEnabled ? "pr-20 sm:pr-36" : "pr-10",
+                  "h-7 py-0 text-xs text-[var(--kk-text-1)] placeholder:text-[var(--kk-text-3)]",
+                  semanticSearchEnabled ? "pr-24 sm:pr-40" : "pr-14",
                   canSaveSearch &&
-                    (semanticSearchEnabled ? "pr-32 sm:pr-48" : "pr-24"),
+                    (semanticSearchEnabled ? "pr-36 sm:pr-52" : "pr-28"),
                   className,
                 )}
                 {...props}

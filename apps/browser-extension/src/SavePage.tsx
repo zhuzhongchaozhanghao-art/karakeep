@@ -12,10 +12,10 @@ import {
 import { NEW_BOOKMARK_REQUEST_KEY_NAME } from "./background/protocol";
 import { ErrorCallout } from "./components/ErrorCallout";
 import { StatusMessage } from "./components/StatusMessage";
-import { Button } from "./components/ui/button";
-import { Input } from "./components/ui/input";
-import { Textarea } from "./components/ui/textarea";
-import { hasHostPermission } from "./utils/permissions";
+import { Switch } from "./components/ui/switch";
+import { cn } from "./utils/css";
+import { useExtT } from "./utils/i18n";
+import { hasHostPermission, requestHostPermission } from "./utils/permissions";
 import usePluginSettings from "./utils/settings";
 import {
   capturePageWithSingleFile,
@@ -27,7 +27,12 @@ import { isHttpUrl } from "./utils/url";
 
 export default function SavePage() {
   const api = useTRPC();
-  const { settings, isLoaded: isSettingsLoaded } = usePluginSettings();
+  const { t } = useExtT();
+  const {
+    settings,
+    setSettings,
+    isLoaded: isSettingsLoaded,
+  } = usePluginSettings();
   const [error, setError] = useState<string | undefined>(undefined);
   const [isCapturing, setIsCapturing] = useState(false);
   const [pendingBookmark, setPendingBookmark] =
@@ -39,6 +44,20 @@ export default function SavePage() {
   const [currentTabUrl, setCurrentTabUrl] = useState<string | undefined>(
     undefined,
   );
+  const [singleFileOn, setSingleFileOn] = useState(false);
+
+  useEffect(() => {
+    if (!isSettingsLoaded) return;
+    let cancelled = false;
+    hasHostPermission().then((granted) => {
+      if (!cancelled) {
+        setSingleFileOn(settings.useSingleFile && granted);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSettingsLoaded, settings.useSingleFile]);
 
   const {
     data,
@@ -50,7 +69,6 @@ export default function SavePage() {
         setError(e.message);
       },
       onSuccess: async () => {
-        // After successful creation, update badge cache and notify background
         try {
           const [currentTab] = await chrome.tabs.query({
             active: true,
@@ -61,8 +79,7 @@ export default function SavePage() {
             currentTab: currentTab,
           });
         } catch {
-          // Badge refresh is best-effort — on Firefox Android the background
-          // script may not be reachable from the popup context.
+          // Badge refresh is best-effort
         }
       },
     }),
@@ -75,64 +92,68 @@ export default function SavePage() {
       if (!req) {
         return null;
       }
-      // Delete the request immediately to avoid issues with lingering values
       await chrome.storage.session.remove(NEW_BOOKMARK_REQUEST_KEY_NAME);
-      return zNewBookmarkRequestSchema.parse(req);
+      const parsed = zNewBookmarkRequestSchema.safeParse(req);
+      return parsed.success ? parsed.data : null;
     }
 
     async function loadBookmarkRequest() {
-      const [currentTab] = await chrome.tabs.query({
-        active: true,
-        lastFocusedWindow: true,
-      });
-      setCurrentTabId(currentTab?.id);
-      setCurrentTabUrl(currentTab?.url);
+      try {
+        const [currentTab] = await chrome.tabs.query({
+          active: true,
+          lastFocusedWindow: true,
+        });
+        setCurrentTabId(currentTab?.id);
+        setCurrentTabUrl(currentTab?.url);
 
-      let newBookmarkRequest =
-        await getNewBookmarkRequestFromBackgroundScriptIfAny();
-      if (!newBookmarkRequest) {
-        if (!currentTab?.url) {
-          setError("This tab doesn't have a link to save.");
-          setHasCheckedRequest(true);
-          return;
+        let newBookmarkRequest =
+          await getNewBookmarkRequestFromBackgroundScriptIfAny();
+        if (!newBookmarkRequest) {
+          if (!currentTab?.url) {
+            setError(t("no_link_to_save"));
+            setHasCheckedRequest(true);
+            return;
+          }
+
+          if (!isHttpUrl(currentTab.url)) {
+            setError(t("only_http_supported"));
+            setHasCheckedRequest(true);
+            return;
+          }
+
+          newBookmarkRequest = {
+            type: BookmarkTypes.LINK,
+            title: currentTab.title,
+            url: currentTab.url,
+            source: "extension",
+          };
         }
 
-        if (!isHttpUrl(currentTab.url)) {
-          setError("Only web pages (http:// and https:// links) can be saved.");
-          setHasCheckedRequest(true);
-          return;
-        }
-
-        newBookmarkRequest = {
-          type: BookmarkTypes.LINK,
-          title: currentTab.title,
-          url: currentTab.url,
-          source: "extension",
-        };
+        setPendingBookmark(newBookmarkRequest);
+        setHasCheckedRequest(true);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t("something_went_wrong"));
+        setHasCheckedRequest(true);
       }
-
-      setPendingBookmark(newBookmarkRequest);
-      setHasCheckedRequest(true);
     }
 
     if (!isSettingsLoaded) return;
     loadBookmarkRequest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSettingsLoaded]);
 
-  const saveBookmark = async (bookmark: ZNewBookmarkRequest) => {
+  const saveBookmark = async (
+    bookmark: ZNewBookmarkRequest,
+    captureSnapshot: boolean,
+  ) => {
     let finalBookmark = bookmark;
-    // Only crawl when the bookmark target matches the active tab — context-menu
-    // saves (link/src URL) may create a bookmark for a different URL, in which
-    // case capturing the current page would attach the wrong archive.
     if (
-      settings.useSingleFile &&
+      captureSnapshot &&
       currentTabId !== undefined &&
       bookmark.type === BookmarkTypes.LINK &&
       !bookmark.precrawledArchiveId &&
       currentTabUrl !== undefined &&
       bookmark.url === currentTabUrl &&
-      // The `<all_urls>` host permission is optional and only granted when the
-      // user opts in to client-side crawling; it may have been revoked since.
       (await hasHostPermission())
     ) {
       try {
@@ -146,8 +167,6 @@ export default function SavePage() {
         );
         finalBookmark = { ...bookmark, precrawledArchiveId };
       } catch (e) {
-        // Client-side crawling is best-effort — fall back to a plain bookmark
-        // so users can still save links on pages where capture is blocked.
         console.warn("Client-side crawl failed, saving without archive:", e);
       } finally {
         setIsCapturing(false);
@@ -159,7 +178,6 @@ export default function SavePage() {
     });
   };
 
-  // Auto-save when settings are loaded and we have a pending bookmark
   useEffect(() => {
     if (
       hasCheckedRequest &&
@@ -169,7 +187,7 @@ export default function SavePage() {
       !isCapturing &&
       !error
     ) {
-      saveBookmark(pendingBookmark);
+      saveBookmark(pendingBookmark, settings.useSingleFile);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -183,12 +201,23 @@ export default function SavePage() {
 
   const handleManualSave = () => {
     if (pendingBookmark) {
-      saveBookmark(pendingBookmark);
+      saveBookmark(pendingBookmark, singleFileOn);
+    }
+  };
+
+  const handleToggleSingleFile = async (checked: boolean) => {
+    if (checked) {
+      const granted = await requestHostPermission();
+      if (!granted) return;
+      setSingleFileOn(true);
+      await setSettings((s) => ({ ...s, useSingleFile: true }));
+    } else {
+      setSingleFileOn(false);
     }
   };
 
   if (error) {
-    return <ErrorCallout title="Couldn't save this page">{error}</ErrorCallout>;
+    return <ErrorCallout title={t("could_not_save")}>{error}</ErrorCallout>;
   }
 
   const pendingLabel =
@@ -199,41 +228,87 @@ export default function SavePage() {
         : pendingBookmark?.fileName;
 
   if (isCapturing) {
-    return <StatusMessage label="Capturing page…" detail={pendingLabel} />;
+    return <StatusMessage label={t("capturing_page")} detail={pendingLabel} />;
   }
 
   switch (status) {
     case "error": {
-      return (
-        <ErrorCallout title="Couldn't save this page">{error}</ErrorCallout>
-      );
+      return <ErrorCallout title={t("could_not_save")}>{error}</ErrorCallout>;
     }
     case "success": {
       return <Navigate to={`/bookmark/${data.id}`} />;
     }
     case "pending": {
       return (
-        <StatusMessage label="Saving to Karakeep…" detail={pendingLabel} />
+        <StatusMessage label={t("saving_to_karakeep")} detail={pendingLabel} />
       );
     }
     case "idle": {
-      // Show confirmation UI when autoSave is disabled
       if (!settings.autoSave && pendingBookmark && hasCheckedRequest) {
+        const canCaptureSingleFile =
+          pendingBookmark.type === BookmarkTypes.LINK &&
+          currentTabUrl !== undefined &&
+          pendingBookmark.url === currentTabUrl;
+
         return (
           <form
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               handleManualSave();
             }}
           >
-            <h2 className="text-base font-semibold">Save to Karakeep</h2>
+            {/* Source indicator strip */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--kk-text-3)]">
+                <span>{t("capture_source")}</span>
+                <span className="text-[10.5px] font-normal">
+                  {t("manual_confirm_mode")}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-0.5 rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] p-0.5 text-[11px]">
+                <span
+                  className={cn(
+                    "flex h-6 items-center justify-center rounded-[4px]",
+                    pendingBookmark.type === BookmarkTypes.LINK
+                      ? "bg-[var(--kk-s3)] font-medium text-[var(--kk-text-1)]"
+                      : "text-[var(--kk-text-3)]",
+                  )}
+                >
+                  {t("source_tab")}
+                </span>
+                <span
+                  className={cn(
+                    "flex h-6 items-center justify-center rounded-[4px]",
+                    pendingBookmark.type === BookmarkTypes.TEXT
+                      ? "bg-[var(--kk-s3)] font-medium text-[var(--kk-text-1)]"
+                      : "text-[var(--kk-text-3)]",
+                  )}
+                >
+                  {t("source_text")}
+                </span>
+                <span
+                  className={cn(
+                    "flex h-6 items-center justify-center rounded-[4px]",
+                    pendingBookmark.type === BookmarkTypes.ASSET
+                      ? "bg-[var(--kk-s3)] font-medium text-[var(--kk-text-1)]"
+                      : "text-[var(--kk-text-3)]",
+                  )}
+                >
+                  {t("source_asset")}
+                </span>
+              </div>
+            </div>
+
             {pendingBookmark.type === BookmarkTypes.LINK && (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="bookmark-title" className="text-sm font-medium">
-                  Title
+                <label
+                  htmlFor="bookmark-title"
+                  className="text-[11px] font-semibold text-[var(--kk-text-3)]"
+                >
+                  {t("section_title")}
                 </label>
-                <Input
+                <input
                   id="bookmark-title"
                   value={pendingBookmark.title ?? ""}
                   onChange={(e) =>
@@ -241,28 +316,36 @@ export default function SavePage() {
                       prev ? { ...prev, title: e.target.value } : prev,
                     )
                   }
-                  placeholder="Untitled"
+                  placeholder={t("untitled")}
+                  className="w-full rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2.5 py-1.5 text-xs text-[var(--kk-text-1)] outline-none focus:border-[var(--kk-border-strong)]"
                 />
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Link2 className="size-3.5 shrink-0" />
+                <p className="flex items-center gap-1.5 font-mono text-[10.5px] text-[var(--kk-text-3)]">
+                  <Link2 className="size-3 shrink-0" />
                   <span className="truncate">{pendingBookmark.url}</span>
                 </p>
               </div>
             )}
+
             {pendingBookmark.type === BookmarkTypes.TEXT && (
               <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">Text</span>
-                <p className="line-clamp-4 whitespace-pre-wrap rounded-md border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                <span className="text-[11px] font-semibold text-[var(--kk-text-3)]">
+                  {t("source_text")}
+                </span>
+                <p className="line-clamp-4 whitespace-pre-wrap rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2.5 py-2 text-xs text-[var(--kk-text-2)]">
                   {pendingBookmark.text}
                 </p>
               </div>
             )}
+
             {pendingBookmark.type === BookmarkTypes.ASSET && (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="bookmark-title" className="text-sm font-medium">
-                  Title
+                <label
+                  htmlFor="bookmark-title"
+                  className="text-[11px] font-semibold text-[var(--kk-text-3)]"
+                >
+                  {t("section_title")}
                 </label>
-                <Input
+                <input
                   id="bookmark-title"
                   value={pendingBookmark.title ?? ""}
                   onChange={(e) =>
@@ -270,18 +353,20 @@ export default function SavePage() {
                       prev ? { ...prev, title: e.target.value } : prev,
                     )
                   }
-                  placeholder={pendingBookmark.fileName ?? "Asset"}
+                  placeholder={pendingBookmark.fileName ?? t("source_asset")}
+                  className="w-full rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2.5 py-1.5 text-xs text-[var(--kk-text-1)] outline-none focus:border-[var(--kk-border-strong)]"
                 />
               </div>
             )}
+
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="bookmark-note" className="text-sm font-medium">
-                Note{" "}
-                <span className="font-normal text-muted-foreground">
-                  (optional)
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--kk-text-3)]">
+                <label htmlFor="bookmark-note">{t("section_note")}</label>
+                <span className="text-[10.5px] font-normal">
+                  {t("optional")}
                 </span>
-              </label>
-              <Textarea
+              </div>
+              <textarea
                 id="bookmark-note"
                 value={pendingBookmark.note ?? ""}
                 onChange={(e) =>
@@ -289,19 +374,48 @@ export default function SavePage() {
                     prev ? { ...prev, note: e.target.value } : prev,
                   )
                 }
-                placeholder="Why are you saving this?"
-                className="h-20 resize-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    handleManualSave();
+                  }
+                }}
+                placeholder={t("manual_note_placeholder")}
+                className="min-h-[60px] w-full resize-none rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2.5 py-2 text-xs leading-relaxed text-[var(--kk-text-1)] outline-none placeholder:text-[var(--kk-text-3)] focus:border-[var(--kk-border-strong)]"
               />
             </div>
-            <Button type="submit" className="w-full gap-2">
-              <BookmarkPlus className="size-4" />
-              Save bookmark
-            </Button>
+
+            {canCaptureSingleFile && (
+              <div className="overflow-hidden rounded-[7px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)]">
+                <div className="flex items-center justify-between gap-3 px-2.5 py-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--kk-text-1)]">
+                      {t("singlefile_label")}
+                    </p>
+                    <p className="mt-0.5 text-[10.5px] leading-snug text-[var(--kk-text-3)]">
+                      {t("singlefile_desc")}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={singleFileOn}
+                    onCheckedChange={handleToggleSingleFile}
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[6px] border border-white/15 bg-[var(--kk-accent)] text-[12.5px] font-medium text-white transition-colors hover:bg-[#6b76de]"
+            >
+              <BookmarkPlus className="size-3.5" />
+              <span>{t("save_to_karakeep_btn")}</span>
+            </button>
           </form>
         );
       }
       return (
-        <StatusMessage label="Saving to Karakeep…" detail={pendingLabel} />
+        <StatusMessage label={t("saving_to_karakeep")} detail={pendingLabel} />
       );
     }
   }

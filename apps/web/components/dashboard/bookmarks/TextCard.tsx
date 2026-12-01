@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BookmarkMarkdownComponent } from "@/components/dashboard/bookmarks/BookmarkMarkdownComponent";
 import {
   bookmarkLayoutSwitch,
@@ -44,7 +43,6 @@ function ClampedNote({
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [isClamped, setIsClamped] = useState(false);
   const previewUrl = `/dashboard/preview/${bookmarkId}`;
@@ -82,7 +80,9 @@ function ClampedNote({
             "a, button, input, label",
           );
           if (!hasOwnClick && !window.getSelection()?.toString()) {
-            router.push(previewUrl);
+            // Let the parent BookmarkLayoutAdaptingCard select this bookmark in the inspector
+            // (double-click opens the full reader modal)
+            return;
           }
         }}
       >
