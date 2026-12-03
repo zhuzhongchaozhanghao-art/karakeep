@@ -1,13 +1,27 @@
 import type { CheerioAPI } from "cheerio";
 import type { Rules } from "metascraper";
 
-import { IMAGE_ASSET_TYPES } from "@karakeep/shared/assetdb";
 import {
   isDiscourseTopicUrl,
   isLinuxDoHost,
   isLinuxDoTopicUrl,
 } from "@karakeep/shared/utils/url";
 
+import {
+  collectSiteLogoUrls,
+  findForumCoverSource,
+  getInlinedCover,
+  isAvatarOrSiteLogoUrl,
+  repairImageElement,
+  resolveHttpUrl,
+  resolveUrl,
+} from "./forumImages";
+import type { ForumPost } from "./forumThread";
+import {
+  escapeHtml,
+  renderForumThread,
+  repairForumBodyUrls,
+} from "./forumThread";
 import type { SiteAdapter } from "./types";
 import { getHostname } from "../url";
 
@@ -23,11 +37,8 @@ const DISCOURSE_GENERATOR_HTML_PATTERN =
   /<meta\b[^>]*name=["']generator["'][^>]*content=["'][^"']*discourse|<meta\b[^>]*content=["'][^"']*discourse[^"']*["'][^>]*name=["']generator["']/i;
 
 const CJK_PATTERN = /[\u3400-\u9FFF]/;
-const COLON_EMOJI_ALT_PATTERN = /^:[a-z0-9_+-]+:$/i;
 const IMAGE_URL_EXT_PATTERN =
   /\.(?:png|jpe?g|webp|gif|avif|bmp)(?:$|[?#])|\/uploads\/[^"'\s]+/i;
-const AVATAR_OR_ICON_URL_PATTERN =
-  /\/(?:user_avatar|letter_avatar_proxy|images\/emoji|favicon|apple-touch-icon)\b|(?:^|[/._-])(?:site[-_]?logo|logo[-_]?small|transparent|spacer|blank|pixel|1x1)\.(?:png|jpe?g|webp|gif|svg|ico)(?:$|[?#])/i;
 const QUOTE_OR_LINK_PREVIEW = "aside.quote, aside.onebox";
 
 const DISCOURSE_NOISE_SELECTORS = [
@@ -90,23 +101,6 @@ const DISCOURSE_NOISE_SELECTORS = [
   ".post-info.edits",
   ".post-info.reply-to-tab",
 ].join(", ");
-
-const LAZY_IMG_ATTRS = [
-  "data-orig-src",
-  "data-src",
-  "data-original",
-  "data-actualsrc",
-  "data-lazy",
-];
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function normalizeWhitespace(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
@@ -189,70 +183,6 @@ function isDiscourseTopicCheerio($: CheerioAPI, url: string): boolean {
   );
 }
 
-function isTinyPlaceholderSrc(src: string): boolean {
-  const normalized = src.replace(/\s/g, "").toLowerCase();
-  if (!normalized || normalized === "#" || normalized === "about:blank") {
-    return true;
-  }
-  if (
-    normalized.length <= 200 &&
-    (normalized.startsWith("data:image/gif") ||
-      normalized.startsWith("data:image/png"))
-  ) {
-    return true;
-  }
-  return /(?:^|[/._-])(?:1x1|transparent|spacer|blank)\.(?:gif|png|webp)(?:$|[?#])/i.test(
-    normalized,
-  );
-}
-
-function isRealInlinedDataImage(src: string): boolean {
-  const trimmed = src.trim();
-  return /^data:image\//i.test(trimmed) && !isTinyPlaceholderSrc(trimmed);
-}
-
-function getInlinedCover(src: string | undefined): string | undefined {
-  const value = src?.trim();
-  const mime = value?.match(/^data:(image\/[^;,]+)[;,]/i)?.[1].toLowerCase();
-  if (
-    value &&
-    mime &&
-    IMAGE_ASSET_TYPES.has(mime) &&
-    isRealInlinedDataImage(value)
-  ) {
-    return "data:" + value.slice(5);
-  }
-}
-
-function resolveUrl(
-  raw: string | null | undefined,
-  baseUrl: string,
-): string | null {
-  const trimmed = raw?.trim();
-  if (!trimmed || trimmed === "#" || /^javascript:/i.test(trimmed)) {
-    return null;
-  }
-  if (/^data:/i.test(trimmed)) {
-    return trimmed;
-  }
-  try {
-    return new URL(trimmed, baseUrl).href;
-  } catch {
-    return null;
-  }
-}
-
-function resolveHttpUrl(
-  raw: string | null | undefined,
-  baseUrl: string,
-): string | null {
-  const resolved = resolveUrl(raw, baseUrl);
-  if (!resolved || !/^https?:\/\//i.test(resolved)) {
-    return null;
-  }
-  return resolved;
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -314,84 +244,6 @@ export function cleanDiscourseTitle(
   }
 
   return title;
-}
-
-function isEmojiElement(img: Element): boolean {
-  const className = img.getAttribute("class") ?? "";
-  if (/\bemoji\b/i.test(className)) {
-    return true;
-  }
-  const src =
-    img.getAttribute("src") ?? img.getAttribute("data-orig-src") ?? "";
-  if (/\/images\/emoji\//i.test(src)) {
-    return true;
-  }
-  const alt = (img.getAttribute("alt") ?? "").trim();
-  const width = Number(img.getAttribute("width") ?? "");
-  const height = Number(img.getAttribute("height") ?? "");
-  if (
-    COLON_EMOJI_ALT_PATTERN.test(alt) &&
-    ((Number.isFinite(width) && width > 0 && width <= 36) ||
-      (Number.isFinite(height) && height > 0 && height <= 36) ||
-      /emoji/i.test(src))
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function repairImageElement(
-  img: Element,
-  baseUrl: string,
-  fallbackHref?: string | null,
-): boolean {
-  const currentSrc = img.getAttribute("src")?.trim() ?? "";
-  let finalSrc: string | null = null;
-
-  if (isRealInlinedDataImage(currentSrc)) {
-    finalSrc = currentSrc;
-  } else {
-    if (currentSrc && !isTinyPlaceholderSrc(currentSrc)) {
-      finalSrc = resolveUrl(currentSrc, baseUrl);
-    }
-    if (!finalSrc) {
-      for (const attr of LAZY_IMG_ATTRS) {
-        const candidate = img.getAttribute(attr)?.trim();
-        if (candidate && !isTinyPlaceholderSrc(candidate)) {
-          finalSrc = resolveUrl(candidate, baseUrl);
-          if (finalSrc) {
-            break;
-          }
-        }
-      }
-    }
-    if (!finalSrc && fallbackHref && !isTinyPlaceholderSrc(fallbackHref)) {
-      finalSrc = resolveUrl(fallbackHref, baseUrl);
-    }
-  }
-
-  if (!finalSrc) {
-    return false;
-  }
-
-  img.setAttribute("src", finalSrc);
-  // Remove srcset so inlined SingleFile data URIs and resolved URLs are not
-  // overridden by relative or unreachable responsive URLs.
-  img.removeAttribute("srcset");
-  img.removeAttribute("loading");
-  img.removeAttribute("decoding");
-  img.removeAttribute("style");
-  img.removeAttribute("data-dominant-color");
-  img.removeAttribute("data-base62-sha1");
-  img.removeAttribute("data-small-upload");
-
-  if (isEmojiElement(img)) {
-    img.setAttribute("class", "emoji");
-    img.removeAttribute("width");
-    img.removeAttribute("height");
-  }
-
-  return true;
 }
 
 function unwrapLightboxes(
@@ -651,27 +503,7 @@ function cleanCookedBody(
     cleanQuoteElement(quote, document);
   }
 
-  // Repair remaining images (emojis, regular images, data-orig-src, relative URLs).
-  for (const img of Array.from(clone.querySelectorAll("img"))) {
-    const ok = repairImageElement(img, baseUrl);
-    if (!ok) {
-      img.remove();
-    }
-  }
-
-  // Resolve relative links and drop empty anchor fragments.
-  for (const link of Array.from(clone.querySelectorAll("a[href]"))) {
-    const resolved = resolveUrl(link.getAttribute("href"), baseUrl);
-    if (resolved) {
-      link.setAttribute("href", resolved);
-    } else {
-      link.removeAttribute("href");
-    }
-    if (!normalizeWhitespace(link.textContent) && !link.querySelector("img")) {
-      link.remove();
-    }
-  }
-
+  repairForumBodyUrls(clone, baseUrl);
   return clone.innerHTML.trim();
 }
 
@@ -802,15 +634,7 @@ function extractPostTimestamp(postEl: Element): {
   return { iso: null, display: "" };
 }
 
-interface ExtractedPost {
-  postNumber: number;
-  author: string;
-  isoTime: string | null;
-  displayTime: string;
-  bodyHtml: string;
-}
-
-function collectTopicPosts(document: Document, url: string): ExtractedPost[] {
+function collectTopicPosts(document: Document, url: string): ForumPost[] {
   let postNodes = Array.from(
     document.querySelectorAll(".post-stream .topic-post"),
   );
@@ -824,7 +648,7 @@ function collectTopicPosts(document: Document, url: string): ExtractedPost[] {
     postNodes = Array.from(document.querySelectorAll(".crawler-post"));
   }
 
-  const posts: ExtractedPost[] = [];
+  const posts: ForumPost[] = [];
   const seenPostNumbers = new Set<number>();
 
   for (const postEl of postNodes) {
@@ -886,47 +710,6 @@ function isChineseDocument(document: Document, url: string): boolean {
   return CJK_PATTERN.test(titleText);
 }
 
-function renderPostHtml(
-  post: ExtractedPost,
-  opts: { isOp: boolean; isChinese: boolean },
-): string {
-  const opLabel = opts.isChinese ? "楼主" : "OP";
-  const badgeText = opts.isOp
-    ? `#${post.postNumber} · ${opLabel}`
-    : `#${post.postNumber}`;
-  const articleClass = opts.isOp
-    ? "discourse-post discourse-post-op"
-    : "discourse-post";
-  const badgeClass = opts.isOp
-    ? "discourse-post-badge discourse-post-badge-op"
-    : "discourse-post-badge";
-  const opAttr = opts.isOp ? ' data-discourse-op="true"' : "";
-
-  const headerParts = [
-    `<span class="${badgeClass}">${escapeHtml(badgeText)}</span>`,
-  ];
-  if (post.author) {
-    headerParts.push(
-      `<span class="discourse-post-author">${escapeHtml(post.author)}</span>`,
-    );
-  }
-  if (post.displayTime) {
-    const dtAttr = post.isoTime
-      ? ` datetime="${escapeHtml(post.isoTime)}"`
-      : "";
-    headerParts.push(
-      `<time class="discourse-post-time"${dtAttr}>${escapeHtml(post.displayTime)}</time>`,
-    );
-  }
-
-  return [
-    `<article class="${articleClass}" data-discourse-post="${post.postNumber}"${opAttr}>`,
-    `<header class="discourse-post-header">${headerParts.join("")}</header>`,
-    `<div class="discourse-post-body">${post.bodyHtml}</div>`,
-    `</article>`,
-  ].join("");
-}
-
 function extractTopicTaxonomyHtml(document: Document): string {
   const category = normalizeWhitespace(
     document.querySelector(
@@ -970,63 +753,12 @@ function extractDiscourseTopicHtml(
 
   const isChinese = isChineseDocument(document, url);
   const opPost = posts.find((p) => p.postNumber === 1) ?? posts[0];
-  const opAuthor = opPost.author;
-  const replies = posts.filter((p) => p !== opPost);
-
-  const parts: string[] = [
-    '<div class="discourse-thread" data-discourse-thread="true">',
-  ];
-
-  const taxonomy = extractTopicTaxonomyHtml(document);
-  if (taxonomy) {
-    parts.push(taxonomy);
-  }
-
-  parts.push(renderPostHtml(opPost, { isOp: true, isChinese }));
-
-  if (replies.length > 0) {
-    const repliesHeading = isChinese
-      ? `回复 (${replies.length})`
-      : `Replies (${replies.length})`;
-    parts.push(
-      '<section class="discourse-replies" data-discourse-replies="true">',
-    );
-    parts.push(
-      `<div class="discourse-replies-heading">${escapeHtml(repliesHeading)}</div>`,
-    );
-    for (const reply of replies) {
-      const isOpReply = !!opAuthor && reply.author === opAuthor;
-      parts.push(renderPostHtml(reply, { isOp: isOpReply, isChinese }));
-    }
-    parts.push("</section>");
-  }
-
-  parts.push("</div>");
-  return parts.join("");
-}
-
-function isAvatarOrSiteLogoUrl(
-  candidate: string,
-  siteLogoUrls: Set<string>,
-): boolean {
-  if (siteLogoUrls.has(candidate)) {
-    return true;
-  }
-  return AVATAR_OR_ICON_URL_PATTERN.test(candidate);
-}
-
-function collectSiteLogoUrls($: CheerioAPI, baseUrl: string): Set<string> {
-  const urls = new Set<string>();
-  $(
-    '#site-logo, .d-header .logo-big, .d-header .logo-small, link[rel*="icon" i], link[rel*="apple-touch-icon" i]',
-  ).each((_, el) => {
-    const raw = $(el).attr("src") ?? $(el).attr("href");
-    const resolved = resolveHttpUrl(raw, baseUrl);
-    if (resolved) {
-      urls.add(resolved);
-    }
-  });
-  return urls;
+  return renderForumThread(
+    opPost,
+    posts.filter((post) => post !== opPost),
+    isChinese,
+    extractTopicTaxonomyHtml(document),
+  );
 }
 
 function findFirstPostCheerio($: CheerioAPI) {
@@ -1246,34 +978,15 @@ function createDiscourseRules(): Rules {
           ) {
             continue;
           }
-          const src = $img.attr("src");
-          if (contentImagesOnly) {
-            const inlined = getInlinedCover(src);
-            if (inlined) {
-              return inlined;
-            }
-          }
-          const candidates = [
-            $img.attr("data-orig-src"),
-            $img.attr("data-src"),
-            src,
-          ];
-          for (const raw of candidates) {
-            if (!raw || isTinyPlaceholderSrc(raw)) {
-              continue;
-            }
-            if (contentImagesOnly) {
-              const inlined = getInlinedCover(raw);
-              if (inlined) {
-                return inlined;
-              }
-            } else if (isRealInlinedDataImage(raw)) {
-              return raw;
-            }
-            const resolved = resolveHttpUrl(raw, url);
-            if (resolved && !isAvatarOrSiteLogoUrl(resolved, siteLogoUrls)) {
-              return resolved;
-            }
+          const cover = findForumCoverSource(
+            $img.attr("src"),
+            [$img.attr("data-orig-src"), $img.attr("data-src")],
+            url,
+            siteLogoUrls,
+            contentImagesOnly,
+          );
+          if (cover) {
+            return cover;
           }
         }
       }

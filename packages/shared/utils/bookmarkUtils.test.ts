@@ -9,15 +9,18 @@ import {
   getTextDisplayTitle,
 } from "./bookmarkUtils";
 
-describe("getBookmarkLinkAssetIdOrUrl", () => {
+describe.each([
+  ["LINUX DO", "https://linux.do/t/topic/3291013"],
+  ["Linux.SB", "https://linux.sb/topic/37232?foo=bar#post-37232"],
+])("getBookmarkLinkAssetIdOrUrl for %s", (_site, url) => {
   const link = {
     type: BookmarkTypes.LINK as const,
-    url: "https://linux.do/t/topic/3291013",
+    url,
     screenshotAssetId: "screenshot",
     imageUrl: "https://cdn3.ldstatic.com/original/post.png",
   };
 
-  it("uses the cached OP image for LINUX DO topics", () => {
+  it("uses the cached opening post image", () => {
     expect(
       getBookmarkLinkAssetIdOrUrl({ ...link, imageAssetId: "banner" }),
     ).toEqual({
@@ -27,7 +30,7 @@ describe("getBookmarkLinkAssetIdOrUrl", () => {
   });
 
   it.each([link.imageUrl, null])(
-    "shows no LINUX DO topic cover without a cached image, with imageUrl %s",
+    "shows no cover without a cached image, with imageUrl %s",
     (imageUrl) => {
       expect(getBookmarkLinkAssetIdOrUrl({ ...link, imageUrl })).toBeNull();
     },

@@ -6,6 +6,7 @@ import { getHostname } from "../url";
 import { amazon } from "./amazon";
 import { discourse } from "./discourse";
 import { google } from "./google";
+import { linuxSb } from "./linuxSb";
 import { facebook, threads } from "./meta";
 import { reddit } from "./reddit";
 import { wechat } from "./wechat";
@@ -29,6 +30,7 @@ export const SITE_ADAPTERS: readonly SiteAdapter[] = [
   google,
   zhihu,
   wechat,
+  linuxSb,
   discourse,
 ];
 

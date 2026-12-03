@@ -1,12 +1,12 @@
 import { BookmarkTypes, ZBookmark, ZBookmarkedLink } from "../types/bookmarks";
 import { getAssetUrl } from "./assetUtils";
-import { isLinuxDoTopicUrl } from "./url";
+import { usesLocalForumCover } from "./url";
 
 export function getBookmarkLinkAssetIdOrUrl(bookmark: ZBookmarkedLink) {
   if (bookmark.imageAssetId) {
     return { assetId: bookmark.imageAssetId, localAsset: true as const };
   }
-  if (isLinuxDoTopicUrl(bookmark.url)) {
+  if (usesLocalForumCover(bookmark.url)) {
     return null;
   }
   if (bookmark.screenshotAssetId) {

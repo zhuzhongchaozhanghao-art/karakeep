@@ -69,7 +69,7 @@ import {
 import { getRateLimitClient } from "@karakeep/shared/ratelimiting";
 import { tryCatch } from "@karakeep/shared/tryCatch";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
-import { isLinuxDoTopicUrl } from "@karakeep/shared/utils/url";
+import { usesLocalForumCover } from "@karakeep/shared/utils/url";
 import { WebhooksService } from "@karakeep/trpc/models/webhooks.service";
 
 import type { CrawlContext, Crawler, UrlProbeResult } from "./crawler/common";
@@ -1389,7 +1389,7 @@ const downloadAndStoreBanner = traced(
         return null;
       }
       if (
-        isLinuxDoTopicUrl(ctx.url) &&
+        usesLocalForumCover(ctx.url) &&
         !IMAGE_ASSET_TYPES.has(banner.contentType)
       ) {
         ctx.log.warn(
