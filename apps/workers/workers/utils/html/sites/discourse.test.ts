@@ -345,10 +345,7 @@ describe("Discourse / linux.do site adapter", () => {
     expect(meta.author).toBe("op_author");
     expect(meta.publisher).toBe("LINUX DO");
     expect(meta.datePublished).toBe(new Date(1740825600000).toISOString());
-    // Picks first content image from OP lightbox/body rather than site-logo or avatar.
-    expect(meta.image).toBe(
-      "https://linux.do/uploads/default/original/4X/a/b/c/arch-full.png",
-    );
+    expect(meta.image).toBe(REAL_INLINED_PNG);
   });
 
   test("skips the generated social card for a linux.do topic without a content image", async () => {
@@ -361,7 +358,14 @@ describe("Discourse / linux.do site adapter", () => {
       <meta name="twitter:image" content="${shareImage}">
       <header class="d-header"><img id="site-logo" src="/logo.png"></header>
       <article id="post_1" data-post-id="1">
-        <div class="cooked"><p>讨论如何整理会话记录。<img class="emoji" src="/images/emoji/smile.png"></p></div>
+        <div class="cooked">
+          <p>讨论如何整理会话记录。<img class="emoji" src="/images/emoji/smile.png"></p>
+          <aside class="quote"><a class="lightbox" href="/uploads/quote.png"><img src="${REAL_INLINED_PNG}"></a></aside>
+          <aside class="onebox"><img src="/uploads/link-preview.png"></aside>
+        </div>
+      </article>
+      <article id="post_2" data-post-id="2">
+        <div class="cooked"><img src="/uploads/reply.png"></div>
       </article>`;
     const parser = await buildMetascraperParser(
       getSiteAdaptersForHtml(url, html),
@@ -371,17 +375,52 @@ describe("Discourse / linux.do site adapter", () => {
     expect(meta.image ?? null).toBeNull();
   });
 
-  test("keeps a SingleFile content image when it only exists as a data URL", async () => {
+  test.each([
+    "",
+    'data-orig-src="https://cdn3.ldstatic.com/original/post.png"',
+  ])(
+    "keeps an embedded SingleFile body image with attributes %s",
+    async (attributes) => {
+      const url = "https://linux.do/t/topic/3271436";
+      const html = `<article id="post_1" data-post-id="1">
+        <div class="cooked"><img src="${REAL_INLINED_PNG}" ${attributes} alt="帖子截图"></div>
+      </article>`;
+      const parser = await buildMetascraperParser(
+        getSiteAdaptersForHtml(url, html),
+        url,
+      );
+      const meta = await parser({ url, html, validateUrl: false });
+      expect(meta.image).toBe(REAL_INLINED_PNG);
+    },
+  );
+
+  test("keeps the original OP lightbox URL when only a placeholder was archived", async () => {
     const url = "https://linux.do/t/topic/3271436";
+    const original = "https://cdn3.ldstatic.com/original/post.png";
     const html = `<article id="post_1" data-post-id="1">
-      <div class="cooked"><img src="${REAL_INLINED_PNG}" alt="帖子截图"></div>
+      <div class="cooked"><a class="lightbox" href="${original}">
+        <img src="${TINY_PLACEHOLDER_GIF}">
+      </a></div>
     </article>`;
     const parser = await buildMetascraperParser(
       getSiteAdaptersForHtml(url, html),
       url,
     );
     const meta = await parser({ url, html, validateUrl: false });
-    expect(meta.image).toBe(REAL_INLINED_PNG);
+    expect(meta.image).toBe(original);
+  });
+
+  test("does not use a reply image when the archive starts at a reply", async () => {
+    const url = "https://linux.do/t/topic/3271436/2";
+    const html = `<article id="post_2" data-post-id="27" class="topic-post">
+      <div class="cooked"><img src="${REAL_INLINED_PNG}"></div>
+    </article>`;
+    const parser = await buildMetascraperParser(
+      getSiteAdaptersForHtml(url, html),
+      url,
+    );
+    const meta = await parser({ url, html, validateUrl: false });
+    expect(meta.image ?? null).toBeNull();
   });
 
   test("keeps short CJK OP with screenshot and replies readable", () => {

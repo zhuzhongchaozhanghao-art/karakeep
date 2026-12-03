@@ -69,6 +69,7 @@ import {
 import { getRateLimitClient } from "@karakeep/shared/ratelimiting";
 import { tryCatch } from "@karakeep/shared/tryCatch";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import { isLinuxDoTopicUrl } from "@karakeep/shared/utils/url";
 import { WebhooksService } from "@karakeep/trpc/models/webhooks.service";
 
 import type { CrawlContext, Crawler, UrlProbeResult } from "./crawler/common";
@@ -1373,15 +1374,27 @@ async function fetchImage(ctx: CrawlContext, url: string) {
 const downloadAndStoreBanner = traced(
   "downloadAndStoreBanner",
   async (ctx: CrawlContext, url: string) => {
-    setSpanAttributes({
-      "bookmark.url": url,
-      "bookmark.domain": getBookmarkDomain(url),
-    });
+    const isInlined = url.startsWith("data:");
+    if (!isInlined) {
+      setSpanAttributes({
+        "bookmark.url": url,
+        "bookmark.domain": getBookmarkDomain(url),
+      });
+    }
     try {
-      const banner = url.startsWith("data:")
+      const banner = isInlined
         ? decodeDataUriImage(ctx, url)
         : await fetchImage(ctx, url);
       if (!banner) {
+        return null;
+      }
+      if (
+        isLinuxDoTopicUrl(ctx.url) &&
+        !IMAGE_ASSET_TYPES.has(banner.contentType)
+      ) {
+        ctx.log.warn(
+          `Skipping forum banner with unsupported content type: ${banner.contentType}`,
+        );
         return null;
       }
       const toStore =

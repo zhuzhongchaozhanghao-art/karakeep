@@ -4,9 +4,47 @@ import type { ZBookmark } from "../types/bookmarks";
 import { BookmarkTypes } from "../types/bookmarks";
 import {
   getBookmarkDisplayTitle,
+  getBookmarkLinkAssetIdOrUrl,
   getBookmarkRefreshInterval,
   getTextDisplayTitle,
 } from "./bookmarkUtils";
+
+describe("getBookmarkLinkAssetIdOrUrl", () => {
+  const link = {
+    type: BookmarkTypes.LINK as const,
+    url: "https://linux.do/t/topic/3291013",
+    screenshotAssetId: "screenshot",
+    imageUrl: "https://cdn3.ldstatic.com/original/post.png",
+  };
+
+  it("uses the cached OP image for LINUX DO topics", () => {
+    expect(
+      getBookmarkLinkAssetIdOrUrl({ ...link, imageAssetId: "banner" }),
+    ).toEqual({
+      assetId: "banner",
+      localAsset: true,
+    });
+  });
+
+  it.each([link.imageUrl, null])(
+    "shows no LINUX DO topic cover without a cached image, with imageUrl %s",
+    (imageUrl) => {
+      expect(getBookmarkLinkAssetIdOrUrl({ ...link, imageUrl })).toBeNull();
+    },
+  );
+
+  it("uses the screenshot fallback for other links", () => {
+    expect(
+      getBookmarkLinkAssetIdOrUrl({
+        ...link,
+        url: "https://example.com/t/topic/3291013",
+      }),
+    ).toEqual({
+      assetId: "screenshot",
+      localAsset: true,
+    });
+  });
+});
 
 describe("getTextDisplayTitle", () => {
   it("uses the first non-empty line", () => {

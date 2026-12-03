@@ -1,6 +1,13 @@
 import type { CheerioAPI } from "cheerio";
 import type { Rules } from "metascraper";
 
+import { IMAGE_ASSET_TYPES } from "@karakeep/shared/assetdb";
+import {
+  isDiscourseTopicUrl,
+  isLinuxDoHost,
+  isLinuxDoTopicUrl,
+} from "@karakeep/shared/utils/url";
+
 import type { SiteAdapter } from "./types";
 import { getHostname } from "../url";
 
@@ -12,8 +19,6 @@ function parseIsoDateValue(raw: string | null | undefined): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
-const LINUX_DO_HOST_PATTERN = /(?:^|\.)linux\.do$/i;
-const DISCOURSE_TOPIC_PATH_PATTERN = /^\/t\/(?:[^/]+\/)?\d+(?:\/\d+)?\/?$/i;
 const DISCOURSE_GENERATOR_HTML_PATTERN =
   /<meta\b[^>]*name=["']generator["'][^>]*content=["'][^"']*discourse|<meta\b[^>]*content=["'][^"']*discourse[^"']*["'][^>]*name=["']generator["']/i;
 
@@ -23,6 +28,7 @@ const IMAGE_URL_EXT_PATTERN =
   /\.(?:png|jpe?g|webp|gif|avif|bmp)(?:$|[?#])|\/uploads\/[^"'\s]+/i;
 const AVATAR_OR_ICON_URL_PATTERN =
   /\/(?:user_avatar|letter_avatar_proxy|images\/emoji|favicon|apple-touch-icon)\b|(?:^|[/._-])(?:site[-_]?logo|logo[-_]?small|transparent|spacer|blank|pixel|1x1)\.(?:png|jpe?g|webp|gif|svg|ico)(?:$|[?#])/i;
+const QUOTE_OR_LINK_PREVIEW = "aside.quote, aside.onebox";
 
 const DISCOURSE_NOISE_SELECTORS = [
   ".d-header",
@@ -104,26 +110,6 @@ function escapeHtml(value: string): string {
 
 function normalizeWhitespace(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
-}
-
-function getPathname(url: string): string {
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return "";
-  }
-}
-
-export function isLinuxDoHost(hostname: string): boolean {
-  return LINUX_DO_HOST_PATTERN.test(hostname);
-}
-
-export function isDiscourseTopicUrl(url: string): boolean {
-  return DISCOURSE_TOPIC_PATH_PATTERN.test(getPathname(url));
-}
-
-export function isLinuxDoTopicUrl(url: string): boolean {
-  return isLinuxDoHost(getHostname(url)) && isDiscourseTopicUrl(url);
 }
 
 function isDiscourseHtml(html: string, url: string): boolean {
@@ -223,6 +209,19 @@ function isTinyPlaceholderSrc(src: string): boolean {
 function isRealInlinedDataImage(src: string): boolean {
   const trimmed = src.trim();
   return /^data:image\//i.test(trimmed) && !isTinyPlaceholderSrc(trimmed);
+}
+
+function getInlinedCover(src: string | undefined): string | undefined {
+  const value = src?.trim();
+  const mime = value?.match(/^data:(image\/[^;,]+)[;,]/i)?.[1].toLowerCase();
+  if (
+    value &&
+    mime &&
+    IMAGE_ASSET_TYPES.has(mime) &&
+    isRealInlinedDataImage(value)
+  ) {
+    return "data:" + value.slice(5);
+  }
 }
 
 function resolveUrl(
@@ -1047,6 +1046,20 @@ function findFirstPostCheerio($: CheerioAPI) {
   return null;
 }
 
+function findOpeningPostCheerio($: CheerioAPI) {
+  const numbered = $(
+    '#post_1, .topic-post[data-post-number="1"], article[data-post-number="1"], .crawler-post[data-post-number="1"]',
+  ).first();
+  return numbered.length
+    ? numbered
+    : $(".crawler-post")
+        .filter(
+          (_, post) =>
+            $(post).find('[itemprop="position"]').first().text().trim() === "1",
+        )
+        .first();
+}
+
 function createDiscourseDateRule(): Rules {
   return {
     pkgName: "metascraper-discourse-date",
@@ -1176,8 +1189,11 @@ function createDiscourseRules(): Rules {
       if (!isDiscourseTopicCheerio($, url)) {
         return undefined;
       }
+      const contentImagesOnly = isLinuxDoTopicUrl(url);
       const siteLogoUrls = collectSiteLogoUrls($, url);
-      const firstPost = findFirstPostCheerio($);
+      const firstPost = contentImagesOnly
+        ? findOpeningPostCheerio($)
+        : findFirstPostCheerio($);
       const cooked =
         firstPost
           ?.find(
@@ -1186,18 +1202,31 @@ function createDiscourseRules(): Rules {
           .first() ?? null;
 
       if (cooked && cooked.length > 0) {
-        // 1. Prefer high-res HTTP(S) URLs from lightbox links or content images in OP.
-        const lightboxHrefs = cooked
-          .find(".lightbox-wrapper a.lightbox[href], a.lightbox[href]")
-          .map((_, el) => $(el).attr("href"))
-          .get();
-        for (const href of lightboxHrefs) {
-          const resolved = resolveHttpUrl(href, url);
+        const lightboxes = cooked.find("a.lightbox[href]").toArray();
+        for (const el of lightboxes) {
+          const lightbox = $(el);
+          const resolved = resolveHttpUrl(lightbox.attr("href"), url);
           if (
             resolved &&
             IMAGE_URL_EXT_PATTERN.test(resolved) &&
             !isAvatarOrSiteLogoUrl(resolved, siteLogoUrls)
           ) {
+            if (contentImagesOnly) {
+              const image = lightbox
+                .find("img:not(.emoji, .avatar, .site-icon, .onebox-avatar)")
+                .first();
+              if (
+                !image.length ||
+                lightbox.closest(QUOTE_OR_LINK_PREVIEW).length
+              ) {
+                continue;
+              }
+              // SingleFile keeps the original lightbox URL beside its saved image.
+              const inlined = getInlinedCover(image.attr("src"));
+              if (inlined) {
+                return inlined;
+              }
+            }
             return resolved;
           }
         }
@@ -1209,21 +1238,36 @@ function createDiscourseRules(): Rules {
           const cls = $img.attr("class") ?? "";
           if (
             /\b(?:emoji|avatar|site-icon|onebox-avatar)\b/i.test(cls) ||
-            $img.closest("aside.onebox header.source, aside.quote .title")
-              .length > 0
+            $img.closest(
+              contentImagesOnly
+                ? QUOTE_OR_LINK_PREVIEW
+                : "aside.onebox header.source, aside.quote .title",
+            ).length > 0
           ) {
             continue;
+          }
+          const src = $img.attr("src");
+          if (contentImagesOnly) {
+            const inlined = getInlinedCover(src);
+            if (inlined) {
+              return inlined;
+            }
           }
           const candidates = [
             $img.attr("data-orig-src"),
             $img.attr("data-src"),
-            $img.attr("src"),
+            src,
           ];
           for (const raw of candidates) {
             if (!raw || isTinyPlaceholderSrc(raw)) {
               continue;
             }
-            if (isRealInlinedDataImage(raw)) {
+            if (contentImagesOnly) {
+              const inlined = getInlinedCover(raw);
+              if (inlined) {
+                return inlined;
+              }
+            } else if (isRealInlinedDataImage(raw)) {
               return raw;
             }
             const resolved = resolveHttpUrl(raw, url);
@@ -1236,7 +1280,7 @@ function createDiscourseRules(): Rules {
 
       // LINUX DO generates social cards that can have missing Chinese glyphs.
       // A topic without a cover in its content should render as a text card.
-      if (isLinuxDoTopicUrl(url)) {
+      if (contentImagesOnly) {
         return undefined;
       }
 
