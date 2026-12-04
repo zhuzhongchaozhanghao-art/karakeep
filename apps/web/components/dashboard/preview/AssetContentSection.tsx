@@ -14,6 +14,7 @@ import { useTranslation } from "@/lib/i18n/client";
 
 import { BookmarkTypes, ZBookmark } from "@karakeep/shared/types/bookmarks";
 import { getAssetUrl } from "@karakeep/shared/utils/assetUtils";
+import { getBookmarkDisplayTitle } from "@karakeep/shared/utils/bookmarkUtils";
 
 import { IconTooltip } from "./IconControl";
 import { CONTAINED_IMAGE_CLASS } from "./SavedPageOverview";
@@ -120,22 +121,30 @@ function ImageContentSection({ bookmark }: { bookmark: ZBookmark }) {
   if (bookmark.content.type != BookmarkTypes.ASSET) {
     throw new Error("Invalid content type");
   }
+  const title = getBookmarkDisplayTitle(bookmark);
   return (
-    <div className="relative h-full min-w-full">
-      <Link
-        href={getAssetUrl(bookmark.content.assetId)}
-        target="_blank"
-        className="absolute inset-0"
-      >
-        <Image
-          alt="asset"
-          width={0}
-          height={0}
-          unoptimized
-          className={CONTAINED_IMAGE_CLASS}
-          src={getAssetUrl(bookmark.content.assetId)}
-        />
-      </Link>
+    <div className="flex h-full min-w-full flex-col">
+      {title && (
+        <h1 className="line-clamp-2 shrink-0 break-words px-4 pt-3 text-lg font-medium lg:hidden">
+          {title}
+        </h1>
+      )}
+      <div className="relative flex-1">
+        <Link
+          href={getAssetUrl(bookmark.content.assetId)}
+          target="_blank"
+          className="absolute inset-0"
+        >
+          <Image
+            alt="asset"
+            width={0}
+            height={0}
+            unoptimized
+            className={CONTAINED_IMAGE_CLASS}
+            src={getAssetUrl(bookmark.content.assetId)}
+          />
+        </Link>
+      </div>
     </div>
   );
 }
