@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Karakeep",
   "description": "An extension to bookmark links to karakeep.com",
-  "version": "1.2.14",
+  "version": "1.2.14.1",
   "icons": {
     "16": "public/logo-16.png",
     "48": "public/logo-48.png",
@@ -50,6 +50,12 @@
     {
       "matches": ["https://karakeep.invalid/*"],
       "js": ["src/content-scripts/singlefile-content-script.ts"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://karakeep.invalid/*"],
+      "js": ["src/content-scripts/element-clip-content-script.ts"],
       "run_at": "document_idle",
       "all_frames": false
     }

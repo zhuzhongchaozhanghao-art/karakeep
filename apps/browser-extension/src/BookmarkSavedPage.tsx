@@ -1,6 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, Check, ExternalLink, Star, Trash2 } from "lucide-react";
+import {
+  Archive,
+  Check,
+  Download,
+  ExternalLink,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -14,6 +21,11 @@ import {
   isBookmarkStillCrawling,
 } from "@karakeep/shared/utils/bookmarkUtils";
 
+import {
+  CLIP_ARCHIVE_META_KEY_NAME,
+  ClipArchiveMeta,
+  zClipArchiveMetaSchema,
+} from "./background/protocol";
 import { ErrorCallout } from "./components/ErrorCallout";
 import { ListsSelector } from "./components/ListsSelector";
 import { NoteEditor } from "./components/NoteEditor";
@@ -33,6 +45,41 @@ export default function BookmarkSavedPage() {
   const api = useTRPC();
   const { t } = useExtT();
   const [error, setError] = useState("");
+  const [storedClipMeta, setStoredClipMeta] = useState<ClipArchiveMeta | null>(
+    null,
+  );
+  const [exportStatus, setExportStatus] = useState<
+    "idle" | "exporting" | "done" | "error"
+  >("idle");
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!bookmarkId) {
+      return;
+    }
+    let cancelled = false;
+    chrome.storage.session
+      .get(CLIP_ARCHIVE_META_KEY_NAME)
+      .then((stored) => {
+        if (cancelled) return;
+        const map = stored[CLIP_ARCHIVE_META_KEY_NAME] as
+          | Record<string, unknown>
+          | undefined;
+        const parsed = zClipArchiveMetaSchema.safeParse(map?.[bookmarkId]);
+        setStoredClipMeta(parsed.success ? parsed.data : null);
+      })
+      .catch(() => {
+        if (!cancelled) setStoredClipMeta(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookmarkId]);
+
+  const clipMeta =
+    bookmarkId && storedClipMeta?.bookmarkId === bookmarkId
+      ? storedClipMeta
+      : null;
 
   const { mutate: deleteBookmark, isPending } = useDeleteBookmark({
     onSuccess: async () => {
@@ -94,12 +141,67 @@ export default function BookmarkSavedPage() {
     subtitle = bookmark.content.text;
   }
 
-  const hasOfflineArchive = bookmark?.assets?.some(
+  const serverArchiveAsset = bookmark?.assets?.find(
     (a) =>
       a.assetType === "precrawledArchive" || a.assetType === "fullPageArchive",
   );
+  const offlineArchiveAssetId = clipMeta?.assetId ?? serverArchiveAsset?.id;
+  const hasOfflineArchive = Boolean(offlineArchiveAssetId);
   const isCrawling = bookmark ? isBookmarkStillCrawling(bookmark) : false;
   const selectedListCount = existingLists?.lists.length ?? 0;
+  const baseAddress = settings.address.replace(/\/+$/, "");
+  const offlineArchiveHref =
+    clipMeta?.savedAs === "text-attachment" && offlineArchiveAssetId
+      ? `${baseAddress}/api/assets/${offlineArchiveAssetId}`
+      : `${baseAddress}/dashboard/preview/${bookmarkId}?section=archive`;
+  const directHtmlHref = offlineArchiveAssetId
+    ? `${baseAddress}/api/assets/${offlineArchiveAssetId}`
+    : null;
+
+  const handleExportOfflineHtml = async () => {
+    if (!offlineArchiveAssetId || exportStatus === "exporting") return;
+    setExportStatus("exporting");
+    setExportError(null);
+    try {
+      const response = await fetch(
+        `${baseAddress}/api/assets/${offlineArchiveAssetId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${settings.apiKey}`,
+            ...settings.customHeaders,
+          },
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const html = await response.text();
+      const rawName =
+        clipMeta?.filename ||
+        `${(bookmark?.title || "karakeep-clip").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 60)}.html`;
+      const filename = rawName.toLowerCase().endsWith(".html")
+        ? rawName
+        : `${rawName}.html`;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      setExportStatus("done");
+      window.setTimeout(() => {
+        setExportStatus((cur) => (cur === "done" ? "idle" : cur));
+      }, 2200);
+    } catch (e) {
+      setExportStatus("error");
+      setExportError(
+        e instanceof Error ? e.message : t("export_html_failed"),
+      );
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -124,7 +226,7 @@ export default function BookmarkSavedPage() {
           className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] border border-[var(--kk-border)] bg-[var(--kk-s3)] px-2 text-[11px] font-medium text-[var(--kk-text-1)] transition-colors hover:border-[var(--kk-border-strong)] hover:bg-[var(--kk-s4)]"
           target="_blank"
           rel="noreferrer"
-          href={`${settings.address}/dashboard/preview/${bookmarkId}`}
+          href={`${baseAddress}/dashboard/preview/${bookmarkId}`}
         >
           <span>{t("open_detail")}</span>
           <ExternalLink className="size-3" />
@@ -195,26 +297,88 @@ export default function BookmarkSavedPage() {
           </span>
         </button>
 
-        <span className="inline-flex h-[26px] items-center gap-1.5 rounded-[5px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2 text-[10.5px] text-[var(--kk-text-3)]">
-          <span
-            className={cn(
-              "size-1.5 rounded-full",
-              hasOfflineArchive
-                ? "bg-emerald-400"
-                : isCrawling
+        {hasOfflineArchive ? (
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={offlineArchiveHref}
+            title={t("open_offline_archive")}
+            className="inline-flex h-[26px] items-center gap-1.5 rounded-[5px] border border-emerald-400/30 bg-emerald-400/10 px-2 text-[10.5px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/50 hover:bg-emerald-400/18"
+          >
+            <span className="size-1.5 rounded-full bg-emerald-400" />
+            <span>{t("open_offline_archive")}</span>
+          </a>
+        ) : (
+          <span className="inline-flex h-[26px] items-center gap-1.5 rounded-[5px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2 text-[10.5px] text-[var(--kk-text-3)]">
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                isCrawling
                   ? "animate-pulse bg-indigo-400"
                   : "bg-[var(--kk-text-3)]",
-            )}
-          />
-          <span>
-            {hasOfflineArchive
-              ? t("snapshot_saved")
-              : isCrawling
-                ? t("status_crawling")
-                : t("status_indexed")}
+              )}
+            />
+            <span>
+              {isCrawling ? t("status_crawling") : t("status_indexed")}
+            </span>
           </span>
-        </span>
+        )}
       </div>
+
+      {/* Compact Offline Snapshot / Export Strip (only when offline archive exists) */}
+      {hasOfflineArchive && directHtmlHref && (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2.5 py-1.5">
+            <span
+              className={cn(
+                "min-w-0 truncate text-[10.5px]",
+                clipMeta?.imageFailedCount
+                  ? "text-amber-300"
+                  : "text-[var(--kk-text-2)]",
+              )}
+              title={clipMeta?.imageFailureReason}
+            >
+              {clipMeta?.imageFailedCount
+                ? t("clip_images_partial", {
+                    count: clipMeta.imageFailedCount,
+                  })
+                : clipMeta
+                  ? t("clip_snapshot_ready")
+                  : t("offline_snapshot_ready")}
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={directHtmlHref}
+                className="inline-flex h-[22px] items-center rounded-[4px] border border-[var(--kk-border)] bg-[var(--kk-s2)] px-1.5 text-[10.5px] text-[var(--kk-text-2)] transition-colors hover:border-[var(--kk-border-strong)] hover:text-[var(--kk-text-1)]"
+              >
+                {t("open_html")}
+              </a>
+              <button
+                type="button"
+                onClick={handleExportOfflineHtml}
+                disabled={exportStatus === "exporting"}
+                className="inline-flex h-[22px] items-center gap-1 rounded-[4px] border border-[var(--kk-border)] bg-[var(--kk-s2)] px-1.5 text-[10.5px] font-medium text-[var(--kk-text-1)] transition-colors hover:border-[var(--kk-border-strong)] hover:bg-[var(--kk-s3)] disabled:opacity-50"
+              >
+                <Download className="size-3" />
+                <span>
+                  {exportStatus === "exporting"
+                    ? t("exporting_html")
+                    : exportStatus === "done"
+                      ? t("exported_html")
+                      : t("export_html")}
+                </span>
+              </button>
+            </div>
+          </div>
+          {exportError && (
+            <p className="px-0.5 text-[10.5px] text-red-400">
+              {t("export_html_failed")}: {exportError}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Title */}
       <TitleEditor bookmarkId={bookmarkId} />
