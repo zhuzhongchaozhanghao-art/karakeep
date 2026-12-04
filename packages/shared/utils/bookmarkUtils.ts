@@ -1,9 +1,13 @@
 import { BookmarkTypes, ZBookmark, ZBookmarkedLink } from "../types/bookmarks";
 import { getAssetUrl } from "./assetUtils";
+import { usesLocalForumCover } from "./url";
 
 export function getBookmarkLinkAssetIdOrUrl(bookmark: ZBookmarkedLink) {
   if (bookmark.imageAssetId) {
     return { assetId: bookmark.imageAssetId, localAsset: true as const };
+  }
+  if (usesLocalForumCover(bookmark.url)) {
+    return null;
   }
   if (bookmark.screenshotAssetId) {
     return { assetId: bookmark.screenshotAssetId, localAsset: true as const };

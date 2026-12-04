@@ -4,9 +4,50 @@ import type { ZBookmark } from "../types/bookmarks";
 import { BookmarkTypes } from "../types/bookmarks";
 import {
   getBookmarkDisplayTitle,
+  getBookmarkLinkAssetIdOrUrl,
   getBookmarkRefreshInterval,
   getTextDisplayTitle,
 } from "./bookmarkUtils";
+
+describe.each([
+  ["LINUX DO", "https://linux.do/t/topic/3291013"],
+  ["Linux.SB", "https://linux.sb/topic/37232?foo=bar#post-37232"],
+])("getBookmarkLinkAssetIdOrUrl for %s", (_site, url) => {
+  const link = {
+    type: BookmarkTypes.LINK as const,
+    url,
+    screenshotAssetId: "screenshot",
+    imageUrl: "https://cdn3.ldstatic.com/original/post.png",
+  };
+
+  it("uses the cached opening post image", () => {
+    expect(
+      getBookmarkLinkAssetIdOrUrl({ ...link, imageAssetId: "banner" }),
+    ).toEqual({
+      assetId: "banner",
+      localAsset: true,
+    });
+  });
+
+  it.each([link.imageUrl, null])(
+    "shows no cover without a cached image, with imageUrl %s",
+    (imageUrl) => {
+      expect(getBookmarkLinkAssetIdOrUrl({ ...link, imageUrl })).toBeNull();
+    },
+  );
+
+  it("uses the screenshot fallback for other links", () => {
+    expect(
+      getBookmarkLinkAssetIdOrUrl({
+        ...link,
+        url: "https://example.com/t/topic/3291013",
+      }),
+    ).toEqual({
+      assetId: "screenshot",
+      localAsset: true,
+    });
+  });
+});
 
 describe("getTextDisplayTitle", () => {
   it("uses the first non-empty line", () => {
