@@ -17,7 +17,9 @@ import {
   createEventLogMiddleware,
   createScopedAuthedProcedure,
   router,
+  sessionProcedure,
 } from "../index";
+import { getTagGraph } from "../models/tagGraph";
 import { Tag } from "../models/tags";
 
 const tagsProcedure = createScopedAuthedProcedure("tags");
@@ -36,6 +38,9 @@ export const ensureTagOwnership = experimental_trpcMiddleware<{
 });
 
 export const tagsAppRouter = router({
+  graph: sessionProcedure
+    .input(z.object({ includeAITags: z.boolean().default(true) }))
+    .query(({ ctx, input }) => getTagGraph(ctx, input.includeAITags)),
   create: tagsProcedure
     .use(createEventLogMiddleware("tag.create"))
     .input(zCreateTagRequestSchema)

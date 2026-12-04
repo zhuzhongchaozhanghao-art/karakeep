@@ -15,6 +15,7 @@ import {
   ClipboardList,
   Highlighter,
   Home,
+  Network,
   Rss,
   Search,
   Star,
@@ -107,6 +108,11 @@ export default async function Dashboard({
         name: t("common.tags"),
         icon: <Tag className="size-3.5 shrink-0" strokeWidth={1.8} />,
         path: "/dashboard/tags",
+      },
+      {
+        name: t("graph.title"),
+        icon: <Network className="size-3.5 shrink-0" strokeWidth={1.8} />,
+        path: "/dashboard/graph",
       },
       {
         name: t("settings.feeds.rss_subscriptions"),
