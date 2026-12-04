@@ -118,14 +118,14 @@ export default function SidebarProfileOptions() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            className="border-new-gray-200 shrink-0 rounded-full border-4 bg-black p-0 text-white"
+            className="size-7 shrink-0 rounded-full border border-[var(--kk-border-strong)] bg-[var(--kk-s3)] p-0 text-[var(--kk-text-1)] hover:border-[var(--kk-accent-border)]"
             variant="ghost"
-            size="icon"
+            size="none"
           >
             <UserAvatar
               image={avatarUrl}
               name={session.user.name}
-              className="h-full w-full rounded-full"
+              className="h-full w-full rounded-full text-[11px]"
             />
           </Button>
         </DropdownMenuTrigger>

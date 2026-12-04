@@ -4,69 +4,102 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 240 5% 97.6%;
+    --foreground: 240 10% 10%;
 
-    --panel: 210 40% 96.1%;
+    --panel: 0 0% 100%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 240 10% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 240 10% 10%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 234 56.5% 56%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 240 5% 94.5%;
+    --secondary-foreground: 240 10% 12%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215 19% 37%;
+    --muted: 240 5% 94.5%;
+    --muted-foreground: 240 5% 42%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 240 5% 92%;
+    --accent-foreground: 240 10% 10%;
 
-    --destructive: 357.2 100% 45.3%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 357.2 84% 52%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 215 20.2% 65.1%;
+    --border: 240 6% 88%;
+    --input: 240 6% 85%;
+    --ring: 234 56.5% 56%;
 
     --radius: 0.5rem;
+
+    /* Pro-App Workbench Surface Tokens (Light) */
+    --kk-s0: #f6f6f8;
+    --kk-s1: #ffffff;
+    --kk-s2: #fafafa;
+    --kk-s3: #f0f0f3;
+    --kk-s4: #e6e6eb;
+    --kk-border-sub: rgba(24, 24, 27, 0.08);
+    --kk-border: rgba(24, 24, 27, 0.12);
+    --kk-border-strong: rgba(24, 24, 27, 0.2);
+    --kk-text-1: #18181b;
+    --kk-text-2: #52525b;
+    --kk-text-3: #85858f;
+    --kk-accent: #5e6ad2;
+    --kk-accent-soft: rgba(94, 106, 210, 0.12);
+    --kk-accent-border: rgba(94, 106, 210, 0.38);
   }
 
   .dark {
-    --background: 0 0% 1.2%;
-    --foreground: 0 0% 96%;
+    /* Dark Neutral Pro-App Charcoal Scale (No pure #000) */
+    --background: 240 4.8% 8.2%; /* Surface 0: #141416 */
+    --foreground: 240 7% 93%; /* #EDEDEF */
 
-    --panel: 0 0% 3.9%;
+    --panel: 240 5.9% 10%; /* Surface 1: #18181B */
 
-    --card: 0 0% 7%;
-    --card-foreground: 0 0% 96%;
+    --card: 240 6.3% 12.5%; /* Surface 2: #1E1E22 */
+    --card-foreground: 240 7% 93%;
 
-    --popover: 0 0% 8.5%;
-    --popover-foreground: 0 0% 96%;
+    --popover: 240 6.3% 12.5%; /* Surface 2: #1E1E22 */
+    --popover-foreground: 240 7% 93%;
 
-    --primary: 223 87% 57%;
+    --primary: 234 56.5% 59.6%; /* Restrained Indigo: #5E6AD2 */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 10.5%;
-    --secondary-foreground: 0 0% 96%;
+    --secondary: 240 6.2% 15.9%; /* Surface 3: #26262B */
+    --secondary-foreground: 240 7% 93%;
 
-    --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 66%;
+    --muted: 240 6.2% 15.9%; /* Surface 3: #26262B */
+    --muted-foreground: 240 5.6% 62.7%; /* #9B9BA5 */
 
-    --accent: 0 0% 11%;
-    --accent-foreground: 0 0% 96%;
+    --accent: 240 6.9% 19.8%; /* Surface 4: #2F2F36 */
+    --accent-foreground: 240 7% 93%;
 
-    --destructive: 358.7 100% 69.6%;
+    --destructive: 358 75% 62%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 10.5%;
-    --input: 0 0% 14.5%;
-    --ring: 223 87% 57%;
+    --border: 240 4% 17.5%; /* Hairline border on charcoal */
+    --input: 240 5% 21%;
+    --ring: 234 56.5% 59.6%;
+
+    /* Pro-App Workbench Surface Tokens (Dark Neutral Charcoal) */
+    --kk-s0: #141416;
+    --kk-s1: #18181b;
+    --kk-s2: #1e1e22;
+    --kk-s3: #26262b;
+    --kk-s4: #2f2f36;
+    --kk-border-sub: rgba(255, 255, 255, 0.065);
+    --kk-border: rgba(255, 255, 255, 0.095);
+    --kk-border-strong: rgba(255, 255, 255, 0.16);
+    --kk-text-1: #ededef;
+    --kk-text-2: #9b9ba5;
+    --kk-text-3: #666670;
+    --kk-accent: #5e6ad2;
+    --kk-accent-soft: rgba(94, 106, 210, 0.15);
+    --kk-accent-border: rgba(94, 106, 210, 0.45);
   }
 }
 
@@ -114,5 +147,458 @@
   .sidebar-scrollbar:hover,
   .sidebar-scrollbar:focus-within {
     scrollbar-color: hsl(var(--muted-foreground) / 0.15) transparent;
+  }
+
+  /* Pro-App Workbench Resizer Handles */
+  .kk-resizer {
+    width: 6px;
+    margin: 0 -3px;
+    cursor: col-resize;
+    position: relative;
+    z-index: 15;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+
+  .kk-resizer::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: var(--kk-border-sub);
+    transform: translateX(-50%);
+    transition:
+      background-color 120ms ease,
+      width 120ms ease;
+  }
+
+  .kk-resizer::after {
+    content: "";
+    width: 3px;
+    height: 28px;
+    border-radius: 99px;
+    background: var(--kk-border-strong);
+    opacity: 0;
+    transition:
+      opacity 120ms ease,
+      background-color 120ms ease;
+    z-index: 2;
+  }
+
+  .kk-resizer:hover::before,
+  .kk-resizer[data-dragging="true"]::before {
+    width: 2px;
+    background: var(--kk-accent);
+  }
+
+  .kk-resizer:hover::after,
+  .kk-resizer[data-dragging="true"]::after {
+    opacity: 1;
+    background: #818cf8;
+  }
+
+  .kk-drawer-resizer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+    z-index: 25;
+    touch-action: none;
+  }
+
+  .kk-drawer-resizer::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 36px;
+    border-radius: 99px;
+    background: var(--kk-border-strong);
+    transition: background-color 120ms ease;
+  }
+
+  .kk-drawer-resizer:hover::after,
+  .kk-drawer-resizer[data-dragging="true"]::after {
+    background: #818cf8;
+  }
+
+  .kk-resizing-active,
+  .kk-resizing-active * {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+
+  /* Reader View & Discourse / Forum Charcoal Neutral Pro-App Typography */
+  .kk-reader-content {
+    color: var(--kk-text-1);
+  }
+
+  .kk-reader-content a {
+    color: var(--kk-accent);
+    text-underline-offset: 3px;
+    text-decoration-color: var(--kk-accent-border);
+  }
+
+  .dark .kk-reader-content a {
+    color: #9aa4f5;
+  }
+
+  .kk-reader-content a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Blockquotes (generic & Discourse) */
+  .kk-reader-content blockquote {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    background: var(--kk-s2);
+    border: 1px solid var(--kk-border-sub);
+    border-left: 2px solid var(--kk-accent);
+    border-radius: 0.5rem;
+    font-style: normal;
+    color: var(--kk-text-1);
+  }
+
+  .kk-reader-content blockquote p:first-of-type::before,
+  .kk-reader-content blockquote p:last-of-type::after {
+    content: none;
+  }
+
+  .kk-reader-content blockquote > :first-child {
+    margin-top: 0;
+  }
+
+  .kk-reader-content blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* Code blocks & inline code */
+  .kk-reader-content pre {
+    background: var(--kk-s2);
+    color: var(--kk-text-1);
+    border: 1px solid var(--kk-border);
+    border-radius: 0.5rem;
+    padding: 0.875rem 1rem;
+    overflow-x: auto;
+    font-size: 0.85em;
+    line-height: 1.6;
+  }
+
+  .kk-reader-content pre code {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .kk-reader-content :not(pre) > code {
+    background: var(--kk-s3);
+    color: var(--kk-text-1);
+    border: 1px solid var(--kk-border-sub);
+    border-radius: 0.25rem;
+    padding: 0.1em 0.35em;
+    font-size: 0.875em;
+    font-weight: 500;
+  }
+
+  .kk-reader-content :not(pre) > code::before,
+  .kk-reader-content :not(pre) > code::after {
+    content: none;
+  }
+
+  /* Tables */
+  .kk-reader-content table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875em;
+    margin: 1.25rem 0;
+  }
+
+  .kk-reader-content thead th {
+    background: var(--kk-s2);
+    color: var(--kk-text-1);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--kk-border);
+  }
+
+  .kk-reader-content tbody td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--kk-border-sub);
+    color: var(--kk-text-1);
+  }
+
+  /* Collapsible details blocks */
+  .kk-reader-content details {
+    background: var(--kk-s2);
+    border: 1px solid var(--kk-border);
+    border-radius: 0.5rem;
+    padding: 0.625rem 0.875rem;
+    margin: 1rem 0;
+  }
+
+  .kk-reader-content details > summary {
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--kk-text-1);
+    user-select: none;
+  }
+
+  .kk-reader-content details[open] > summary {
+    margin-bottom: 0.625rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--kk-border-sub);
+  }
+
+  /* Discourse thread layout */
+  .kk-reader-content .discourse-topic-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 1.125rem;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  .kk-reader-content .discourse-topic-category,
+  .kk-reader-content .discourse-topic-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    background: var(--kk-s2);
+    color: var(--kk-text-2);
+    border: 1px solid var(--kk-border-sub);
+  }
+
+  .kk-reader-content .discourse-topic-category {
+    font-weight: 600;
+    color: var(--kk-text-1);
+    border-color: var(--kk-border);
+  }
+
+  .kk-reader-content .discourse-post {
+    margin: 0;
+  }
+
+  .kk-reader-content .discourse-post-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.875rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 1px solid var(--kk-border-sub);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  .kk-reader-content .discourse-post-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--kk-s3);
+    color: var(--kk-text-2);
+    border: 1px solid var(--kk-border-sub);
+  }
+
+  .kk-reader-content .discourse-post-badge-op {
+    background: var(--kk-accent-soft);
+    color: var(--kk-accent);
+    border-color: var(--kk-accent-border);
+  }
+
+  .dark .kk-reader-content .discourse-post-badge-op {
+    color: #a5b0ff;
+  }
+
+  .kk-reader-content .discourse-post-author {
+    font-weight: 600;
+    color: var(--kk-text-1);
+  }
+
+  .kk-reader-content .discourse-post-time {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--kk-text-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kk-reader-content .discourse-post-body > :first-child {
+    margin-top: 0;
+  }
+
+  .kk-reader-content .discourse-post-body > :last-child {
+    margin-bottom: 0;
+  }
+
+  .kk-reader-content .discourse-replies {
+    margin-top: 2.25rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--kk-border);
+  }
+
+  .kk-reader-content .discourse-replies-heading {
+    margin-bottom: 1.25rem;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--kk-text-3);
+  }
+
+  .kk-reader-content .discourse-replies .discourse-post + .discourse-post {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--kk-border-sub);
+  }
+
+  /* Discourse quote block */
+  .kk-reader-content .discourse-quote {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    background: var(--kk-s2);
+    border: 1px solid var(--kk-border-sub);
+    border-left: 2px solid var(--kk-accent);
+    border-radius: 0.5rem;
+  }
+
+  .kk-reader-content .discourse-quote-title {
+    margin-bottom: 0.4rem;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--kk-text-2);
+  }
+
+  .kk-reader-content .discourse-quote > blockquote {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--kk-text-2);
+  }
+
+  /* Discourse onebox link card */
+  .kk-reader-content .discourse-onebox,
+  .kk-reader-content aside.onebox {
+    margin: 1rem 0;
+    padding: 0.875rem 1rem;
+    background: var(--kk-s2);
+    border: 1px solid var(--kk-border);
+    border-radius: 0.625rem;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .kk-reader-content .discourse-onebox-source {
+    margin-bottom: 0.25rem;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 0.75rem;
+    color: var(--kk-text-3);
+  }
+
+  .kk-reader-content .discourse-onebox-source a {
+    color: var(--kk-text-3);
+    text-decoration: none;
+  }
+
+  .kk-reader-content .discourse-onebox-source a:hover {
+    color: var(--kk-text-2);
+    text-decoration: underline;
+  }
+
+  .kk-reader-content .discourse-onebox-title {
+    margin: 0 0 0.35rem 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .kk-reader-content .discourse-onebox-title a {
+    color: var(--kk-text-1);
+    text-decoration: none;
+  }
+
+  .kk-reader-content .discourse-onebox-title a:hover {
+    color: var(--kk-accent);
+    text-decoration: underline;
+  }
+
+  .dark .kk-reader-content .discourse-onebox-title a:hover {
+    color: #9aa4f5;
+  }
+
+  .kk-reader-content .discourse-onebox-desc {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--kk-text-2);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Centered rounded large images & constrained inline emojis */
+  .kk-reader-content .discourse-figure {
+    margin: 1.25rem 0;
+    text-align: center;
+  }
+
+  .kk-reader-content .discourse-figure img,
+  .kk-reader-content .discourse-post-body img:not(.emoji):not(.site-icon) {
+    display: block;
+    margin: 0.75rem auto;
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    border: 1px solid var(--kk-border-sub);
+  }
+
+  .kk-reader-content img.emoji {
+    display: inline-block;
+    width: 1.2em;
+    height: 1.2em;
+    max-width: 1.2em;
+    margin: 0 0.1em;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    vertical-align: -0.2em;
+    object-fit: contain;
+  }
+
+  .kk-reader-content img.site-icon {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    max-width: 1rem;
+    margin: 0 0.35rem 0 0;
+    border: 0;
+    border-radius: 0.1875rem;
+    vertical-align: -0.15em;
   }
 }

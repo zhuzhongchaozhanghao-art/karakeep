@@ -6,6 +6,6 @@
  * and the client-side sync that follows the in-app theme.
  */
 export const THEME_COLORS = {
-  light: "#ffffff",
-  dark: "#030303",
+  light: "#f6f6f8",
+  dark: "#141416",
 } as const;

@@ -17,7 +17,7 @@ export interface ReaderViewAssessment {
 }
 
 const ARTICLE_SCHEMA_PATTERN =
-  /"@type"\s*:\s*(?:\[[^\]]*)?"(?:Article|NewsArticle|BlogPosting|TechArticle|ScholarlyArticle|Report)"/i;
+  /"@type"\s*:\s*(?:\[[^\]]*)?"(?:Article|NewsArticle|BlogPosting|TechArticle|ScholarlyArticle|Report|DiscussionForumPosting)"/i;
 const NON_ARTICLE_SCHEMA_PATTERN =
   /"@type"\s*:\s*(?:\[[^\]]*)?"(?:Product|WebApplication|SearchResultsPage|ItemList)"/i;
 const SENTENCE_END_PATTERN = /(?:[.!?](?:\s|$)|[。！？])/gu;
@@ -40,7 +40,7 @@ function hasArticleMetadata(document: Document): boolean {
   return (
     ogType === "article" ||
     !!document.querySelector(
-      '[itemtype*="schema.org/Article"], [itemtype*="schema.org/NewsArticle"], [itemtype*="schema.org/BlogPosting"]',
+      '[itemtype*="schema.org/Article"], [itemtype*="schema.org/NewsArticle"], [itemtype*="schema.org/BlogPosting"], [itemtype*="schema.org/DiscussionForumPosting"]',
     ) ||
     ARTICLE_SCHEMA_PATTERN.test(schemaText(document))
   );
@@ -300,7 +300,18 @@ export function assessReaderView(
   if (searchPage) {
     score = Math.min(score, 50);
   }
-  if (
+  const hasExtractedDiscourseThread =
+    !!extractedDocument.querySelector('[data-discourse-thread="true"]') &&
+    (textLength >= 30 ||
+      !!extractedDocument.querySelector(
+        ".discourse-post-body img:not(.emoji), .discourse-post-body pre, .discourse-post-body blockquote, .discourse-post-body table",
+      ));
+  if (hasExtractedDiscourseThread && !searchPage && !rootPage) {
+    // Structured Discourse topic extraction (OP + captured replies) is always
+    // a coherent readable document, even when posts are concise CJK text or
+    // screenshot-driven discussions that fall below English character thresholds.
+    score = Math.max(score, 75);
+  } else if (
     rootPage ||
     (substantiveBlocks === 0 &&
       !hasLongPreformattedBlock &&

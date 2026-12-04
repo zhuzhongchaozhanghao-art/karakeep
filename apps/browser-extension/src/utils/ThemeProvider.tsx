@@ -28,6 +28,9 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     const root = window.document.documentElement;
 
     const updateIcon = (useDarkModeIcons: boolean) => {
+      if (typeof chrome === "undefined" || !chrome.action?.setIcon) {
+        return;
+      }
       const iconSuffix = useDarkModeIcons ? "-darkmode.png" : ".png";
 
       const iconPaths = {
@@ -35,7 +38,9 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
         "48": `logo-48${iconSuffix}`,
         "128": `logo-128${iconSuffix}`,
       };
-      chrome.action.setIcon({ path: iconPaths });
+      Promise.resolve(chrome.action.setIcon({ path: iconPaths })).catch(() => {
+        // Icon update is best-effort
+      });
     };
 
     const applyThemeAndIcon = () => {

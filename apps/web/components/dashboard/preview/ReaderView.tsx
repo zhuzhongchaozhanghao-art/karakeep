@@ -32,6 +32,7 @@ export default function ReaderView({
   progressBarStyle,
   progressBarClassName,
   progressBarAlwaysVisible,
+  onMissingContent,
 }: {
   bookmarkId: string;
   className?: string;
@@ -40,6 +41,8 @@ export default function ReaderView({
   progressBarStyle?: React.CSSProperties;
   progressBarClassName?: string;
   progressBarAlwaysVisible?: boolean;
+  /** Called when reader content finished loading with no extracted HTML. */
+  onMissingContent?: () => void;
 }) {
   const { t } = useTranslation();
   const api = useTRPC();
@@ -122,6 +125,19 @@ export default function ReaderView({
       onDismiss();
     }
   }, [focusHighlightId, onDismiss]);
+
+  // Notify the parent when reader content finished loading empty so it can
+  // fall back (e.g. to a SingleFile precrawled archive).
+  useEffect(() => {
+    if (!isCachedContentLoading && !cachedContentError && !cachedContent) {
+      onMissingContent?.();
+    }
+  }, [
+    isCachedContentLoading,
+    cachedContentError,
+    cachedContent,
+    onMissingContent,
+  ]);
 
   const onSaveReadingPosition = (position: ReadingPosition) => {
     if (position.offset === jumpOffsetRef.current) {
@@ -215,7 +231,7 @@ export default function ReaderView({
           />
         )}
         <BookmarkHTMLHighlighter
-          className={className}
+          className={cn("kk-reader-content", className)}
           style={style}
           htmlContent={cachedContent || ""}
           highlights={highlights?.highlights ?? []}

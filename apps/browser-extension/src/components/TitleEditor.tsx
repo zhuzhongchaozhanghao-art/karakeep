@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
 
 import type { ZBookmark } from "@karakeep/shared/types/bookmarks";
 import {
@@ -10,13 +9,9 @@ import {
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { isBookmarkStillCrawling } from "@karakeep/shared/utils/bookmarkUtils";
 
-import Spinner from "../Spinner";
+import { useExtT } from "../utils/i18n";
 import { useTRPC } from "../utils/trpc";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
 
-// The title shown when the user hasn't set one. The crawler fills it in, so it
-// can change while the popup is open; it's only ever used as the placeholder.
 function getFallbackTitle(bookmark: ZBookmark) {
   switch (bookmark.content.type) {
     case BookmarkTypes.LINK:
@@ -31,15 +26,11 @@ function getFallbackTitle(bookmark: ZBookmark) {
 export function TitleEditor({ bookmarkId }: { bookmarkId: string }) {
   const api = useTRPC();
   const queryClient = useQueryClient();
+  const { t } = useExtT();
   const { data: bookmark } = useAutoRefreshingBookmarkQuery({ bookmarkId });
-  // The user's in-progress edit; null when not editing. While editing, the
-  // field shows the draft, so refreshes (e.g. the crawl finishing) can't
-  // overwrite what's being typed.
   const [draft, setDraft] = useState<string | null>(null);
 
   const { mutate, isPending, error } = useUpdateBookmark({
-    // Stay pending until the refreshed bookmark is in, so the field never
-    // briefly shows the pre-save title.
     onSuccess: () =>
       queryClient
         .invalidateQueries(
@@ -52,8 +43,6 @@ export function TitleEditor({ bookmarkId }: { bookmarkId: string }) {
     return null;
   }
 
-  // Only the user's own title is edited. An empty field clears it, so the
-  // crawled title shows again.
   const newTitle = draft?.trim() || null;
   const hasChanges = draft !== null && newTitle !== (bookmark.title ?? null);
 
@@ -64,16 +53,34 @@ export function TitleEditor({ bookmarkId }: { bookmarkId: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <Input
+    <section className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--kk-text-3)]">
+        <label htmlFor="ext-title-input">{t("section_title")}</label>
+        <span className="text-[10.5px] font-normal">
+          {error ? (
+            <span className="text-red-400">{error.message}</span>
+          ) : isPending ? (
+            <span>{t("saving")}</span>
+          ) : hasChanges ? (
+            <span className="text-amber-400">{t("unsaved_changes")}</span>
+          ) : (
+            <span className="text-emerald-400">{t("synced")}</span>
+          )}
+        </span>
+      </div>
+      <input
+        id="ext-title-input"
         value={draft ?? bookmark.title ?? ""}
         placeholder={
           getFallbackTitle(bookmark) ??
-          (isBookmarkStillCrawling(bookmark) ? "Fetching title…" : "Untitled")
+          (isBookmarkStillCrawling(bookmark)
+            ? t("fetching_title")
+            : t("untitled"))
         }
-        aria-label="Title"
+        aria-label={t("section_title")}
         disabled={isPending}
         onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -83,33 +90,8 @@ export function TitleEditor({ bookmarkId }: { bookmarkId: string }) {
             setDraft(null);
           }
         }}
+        className="w-full rounded-[6px] border border-[var(--kk-border-sub)] bg-[var(--kk-s0)] px-2.5 py-1.5 text-xs text-[var(--kk-text-1)] outline-none transition-colors placeholder:text-[var(--kk-text-3)] focus:border-[var(--kk-border-strong)] disabled:opacity-50"
       />
-      {(hasChanges || isPending) && (
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 flex-1 text-xs">
-            {error ? (
-              <span className="text-destructive">
-                {error.message || "Failed to save title"}
-              </span>
-            ) : (
-              <span className="text-muted-foreground">Unsaved changes</span>
-            )}
-          </p>
-          <Button
-            onClick={save}
-            disabled={isPending || !hasChanges}
-            size="sm"
-            className="h-7 gap-1.5 px-2.5 text-xs"
-          >
-            {isPending ? (
-              <Spinner className="size-3.5" />
-            ) : (
-              <Check className="size-3.5" />
-            )}
-            {isPending ? "Saving…" : "Save title"}
-          </Button>
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

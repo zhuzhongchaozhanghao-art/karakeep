@@ -15,7 +15,9 @@ import {
   ClipboardList,
   Highlighter,
   Home,
+  Rss,
   Search,
+  Star,
   Tag,
 } from "lucide-react";
 
@@ -59,32 +61,59 @@ export default async function Dashboard({
     [
       {
         name: t("common.home"),
-        icon: <Home size={18} />,
+        icon: <Home className="size-3.5 shrink-0" strokeWidth={1.8} />,
         path: "/dashboard/bookmarks",
+      },
+      {
+        name: t("lists.favourites"),
+        icon: (
+          <Star
+            className="size-3.5 shrink-0 text-amber-400"
+            strokeWidth={1.8}
+          />
+        ),
+        path: "/dashboard/favourites",
+      },
+      {
+        name: t("common.highlights"),
+        icon: (
+          <Highlighter
+            className="size-3.5 shrink-0 text-orange-400"
+            strokeWidth={1.8}
+          />
+        ),
+        path: "/dashboard/highlights",
+      },
+      {
+        name: t("common.archive"),
+        icon: <Archive className="size-3.5 shrink-0" strokeWidth={1.8} />,
+        path: "/dashboard/archive",
       },
       PluginManager.isRegistered(PluginType.Search)
         ? [
             {
               name: t("common.search"),
-              icon: <Search size={18} />,
+              icon: (
+                <Search
+                  className="size-3.5 shrink-0 text-sky-400"
+                  strokeWidth={1.8}
+                />
+              ),
               path: "/dashboard/search",
             },
           ]
         : [],
       {
         name: t("common.tags"),
-        icon: <Tag size={18} />,
+        icon: <Tag className="size-3.5 shrink-0" strokeWidth={1.8} />,
         path: "/dashboard/tags",
       },
       {
-        name: t("common.highlights"),
-        icon: <Highlighter size={18} />,
-        path: "/dashboard/highlights",
-      },
-      {
-        name: t("common.archive"),
-        icon: <Archive size={18} />,
-        path: "/dashboard/archive",
+        name: t("settings.feeds.rss_subscriptions"),
+        icon: (
+          <Rss className="size-3.5 shrink-0 text-sky-400" strokeWidth={1.8} />
+        ),
+        path: "/settings/feeds",
       },
     ].flat();
 
@@ -92,7 +121,7 @@ export default async function Dashboard({
     ...items(t),
     {
       name: t("lists.all_lists"),
-      icon: <ClipboardList size={18} />,
+      icon: <ClipboardList className="size-3.5 shrink-0" strokeWidth={1.8} />,
       path: "/dashboard/lists",
     },
   ];
@@ -101,12 +130,13 @@ export default async function Dashboard({
     <UserSettingsContextProvider userSettings={userSettings.data}>
       <ReaderSettingsProvider>
         <SidebarLayout
+          enableInspector={true}
           sidebar={
             <Sidebar
               items={items}
               extraSections={
                 <>
-                  <Separator />
+                  <Separator className="bg-[var(--kk-border-sub)]" />
                   <AllLists initialData={lists.data} />
                 </>
               }

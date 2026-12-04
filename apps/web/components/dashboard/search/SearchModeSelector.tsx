@@ -58,15 +58,15 @@ export function SearchModeSelector({
           size="none"
           aria-label={t("search.mode_label")}
           className={cn(
-            "group h-7 gap-1.5 rounded-md border px-2 text-xs shadow-sm transition-colors",
+            "group h-5 gap-1 rounded border px-1.5 text-[10.5px] transition-colors",
             value === "fts"
-              ? "border-border/60 bg-background/75 text-muted-foreground hover:bg-background hover:text-foreground"
-              : "border-primary/20 bg-primary/10 text-primary hover:bg-primary/15",
+              ? "border-[var(--kk-border-sub)] bg-[var(--kk-s3)] text-[var(--kk-text-2)] hover:text-[var(--kk-text-1)]"
+              : "border-[var(--kk-accent-border)] bg-[var(--kk-accent-soft)] text-indigo-500 hover:bg-[var(--kk-accent-soft)] dark:text-[#a5b4fc]",
           )}
         >
-          <ActiveIcon className="size-3.5" />
+          <ActiveIcon className="size-3" />
           <span className="hidden sm:inline">{t(activeMode.labelKey)}</span>
-          <ChevronDown className="size-3 opacity-60 transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronDown className="size-2.5 opacity-60 transition-transform group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 p-2">

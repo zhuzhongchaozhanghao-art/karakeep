@@ -1,1 +1,47 @@
 @import "@karakeep/tailwind-config/globals.css";
+
+@layer base {
+  html,
+  body {
+    width: 364px;
+    min-width: 364px;
+    min-height: 160px;
+    background-color: var(--kk-s1);
+    color: var(--kk-text-1);
+    font-family:
+      "Inter",
+      "PingFang SC",
+      "Microsoft YaHei",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  #root {
+    width: 364px;
+    min-height: 160px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+}

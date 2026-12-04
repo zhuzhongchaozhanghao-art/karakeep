@@ -9,8 +9,8 @@ import {
 } from "@karakeep/shared-react/hooks/bookmarks";
 
 import { cn } from "../utils/css";
+import { useExtT } from "../utils/i18n";
 import { useTRPC } from "../utils/trpc";
-import { Button } from "./ui/button";
 import {
   Command,
   CommandEmpty,
@@ -25,6 +25,7 @@ import { Popover, PopoverTrigger } from "./ui/popover";
 
 export function TagsSelector({ bookmarkId }: { bookmarkId: string }) {
   const api = useTRPC();
+  const { t } = useExtT();
   const { data: allTags } = useQuery(api.tags.list.queryOptions({}));
   const { data: bookmark } = useAutoRefreshingBookmarkQuery({ bookmarkId });
 
@@ -36,15 +37,15 @@ export function TagsSelector({ bookmarkId }: { bookmarkId: string }) {
 
   const { mutate } = useUpdateBookmarkTags({
     onMutate: (req) => {
-      req.attach.forEach((t) => currentlyUpdating.add(t.tagId ?? ""));
-      req.detach.forEach((t) => currentlyUpdating.add(t.tagId ?? ""));
+      req.attach.forEach((tag) => currentlyUpdating.add(tag.tagId ?? ""));
+      req.detach.forEach((tag) => currentlyUpdating.add(tag.tagId ?? ""));
     },
     onSettled: (_resp, _err, req) => {
       if (!req) {
         return;
       }
-      req.attach.forEach((t) => currentlyUpdating.delete(t.tagId ?? ""));
-      req.detach.forEach((t) => currentlyUpdating.delete(t.tagId ?? ""));
+      req.attach.forEach((tag) => currentlyUpdating.delete(tag.tagId ?? ""));
+      req.detach.forEach((tag) => currentlyUpdating.delete(tag.tagId ?? ""));
     },
   });
 
@@ -59,51 +60,55 @@ export function TagsSelector({ bookmarkId }: { bookmarkId: string }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
           role="combobox"
           aria-expanded={open}
-          className="h-7 gap-1 rounded-full border-dashed px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          className="inline-flex h-[22px] items-center gap-1 rounded-[4px] border border-dashed border-[var(--kk-border)] px-1.5 text-[11px] text-[var(--kk-text-3)] transition-colors hover:border-[var(--kk-border-strong)] hover:text-[var(--kk-text-1)]"
         >
-          <Plus className="size-3.5" />
-          Add tag
-        </Button>
+          <Plus className="size-3" />
+          <span>{t("add_tag")}</span>
+        </button>
       </PopoverTrigger>
       <DynamicPopoverContent
         align="start"
-        collisionPadding={16}
-        className="w-[320px] p-0"
+        collisionPadding={12}
+        className="w-[300px] border-[var(--kk-border-strong)] bg-[var(--kk-s2)] p-0"
       >
-        <Command>
+        <Command className="bg-transparent">
           <CommandInput
             value={input}
             onValueChange={setInput}
-            placeholder="Search or create a tag…"
+            placeholder={t("search_or_create_tag")}
+            className="h-9 text-xs"
           />
           <CommandList>
-            <CommandEmpty>Type a name to create a tag.</CommandEmpty>
+            <CommandEmpty className="py-4 text-xs text-[var(--kk-text-3)]">
+              {t("type_to_create_tag")}
+            </CommandEmpty>
             {input.trim() && (
               <>
                 <CommandGroup>
                   <CommandItem
-                    onSelect={() =>
+                    onSelect={() => {
                       mutate({
                         bookmarkId,
                         attach: [{ tagName: input.trim() }],
                         detach: [],
-                      })
-                    }
+                      });
+                      setInput("");
+                    }}
+                    className="text-xs"
                   >
-                    <Plus className="mr-2 size-4" />
-                    Create &quot;{input.trim()}&quot;
+                    <Plus className="mr-2 size-3.5" />
+                    {t("create_tag")} &quot;{input.trim()}&quot;
                   </CommandItem>
                 </CommandGroup>
                 <CommandSeparator />
               </>
             )}
             <CommandGroup>
-              {allTags?.tags
+              {[...(allTags?.tags ?? [])]
                 .sort((a, b) => a.name.localeCompare(b.name))
                 .map((tag) => (
                   <CommandItem
@@ -112,10 +117,11 @@ export function TagsSelector({ bookmarkId }: { bookmarkId: string }) {
                     keywords={[tag.name]}
                     onSelect={toggleTag}
                     disabled={currentlyUpdating.has(tag.id)}
+                    className="text-xs"
                   >
                     <Check
                       className={cn(
-                        "mr-2 size-4",
+                        "mr-2 size-3.5 text-[var(--kk-accent)]",
                         existingTagIds.has(tag.id)
                           ? "opacity-100"
                           : "opacity-0",

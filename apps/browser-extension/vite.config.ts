@@ -15,7 +15,10 @@ export default defineConfig({
         // Injected on demand with `chrome.scripting.executeScript({ files })`,
         // which needs a self-contained classic script rather than crxjs's
         // default loader (it imports the real module asynchronously).
-        standaloneFiles: ["src/content-scripts/singlefile-content-script.ts"],
+        standaloneFiles: [
+          "src/content-scripts/singlefile-content-script.ts",
+          "src/content-scripts/element-clip-content-script.ts",
+        ],
       },
     }),
   ],

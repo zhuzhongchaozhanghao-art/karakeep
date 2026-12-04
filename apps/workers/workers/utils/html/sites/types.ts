@@ -37,10 +37,27 @@ export interface SiteAdapter {
   matches?(hostname: string): boolean;
 
   /**
+   * Optional raw-HTML matcher for multi-domain platforms (such as Discourse
+   * forums hosted on custom domains) that cannot be identified from hostname
+   * alone. Must stay cheap (e.g. regex / substring check) because it runs on
+   * preprocessed HTML before building metascraper rules.
+   */
+  matchesHtml?(html: string, url: string): boolean;
+
+  /**
+   * Optional DOM matcher for multi-domain platforms during readable-content
+   * extraction.
+   */
+  matchesDocument?(document: Document, url: string): boolean;
+
+  /**
    * metascraper rules for the site, per slot, loaded only when the URL
    * matches. Each slot's rules are placed in the list in the order returned.
    */
   metascraper?: Partial<Record<MetascraperSlot, () => Promise<Rules[]>>>;
+
+  /** Whether a page's cover must come from its content instead of generic metadata. */
+  useContentImagesOnly?(url: string): boolean;
 
   /**
    * Readable content (HTML, sanitized by the caller) that replaces content
@@ -54,7 +71,14 @@ export interface SiteAdapter {
    * elements or un-hiding content behind a login modal. Runs on the parsed
    * source document, which reader-view assessment also reads.
    */
-  prepareDocument?(document: Document): void;
+  prepareDocument?(document: Document, url?: string): void;
+
+  /**
+   * Site-specific DOM content extractor that runs after `prepareDocument` and
+   * before Defuddle / Readability. Returning null falls back to Defuddle /
+   * Readability.
+   */
+  extractContent?(document: Document, url: string): string | null;
 
   /**
    * Login walls, consent walls and verification pages the site serves, which

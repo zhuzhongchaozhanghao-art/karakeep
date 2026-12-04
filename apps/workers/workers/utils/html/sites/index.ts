@@ -4,6 +4,7 @@
 import type { SiteAdapter } from "./types";
 import { getHostname } from "../url";
 import { amazon } from "./amazon";
+import { discourse } from "./discourse";
 import { google } from "./google";
 import { facebook, threads } from "./meta";
 import { reddit } from "./reddit";
@@ -28,6 +29,7 @@ export const SITE_ADAPTERS: readonly SiteAdapter[] = [
   google,
   zhihu,
   wechat,
+  discourse,
 ];
 
 export function getSiteAdapters(url: string): SiteAdapter[] {
@@ -36,6 +38,30 @@ export function getSiteAdapters(url: string): SiteAdapter[] {
     return [];
   }
   return SITE_ADAPTERS.filter((adapter) => adapter.matches?.(hostname));
+}
+
+export function getSiteAdaptersForHtml(
+  url: string,
+  html: string,
+): SiteAdapter[] {
+  const hostname = getHostname(url);
+  return SITE_ADAPTERS.filter(
+    (adapter) =>
+      (hostname ? adapter.matches?.(hostname) : false) ||
+      adapter.matchesHtml?.(html, url),
+  );
+}
+
+export function getSiteAdaptersForDocument(
+  url: string,
+  document: Document,
+): SiteAdapter[] {
+  const hostname = getHostname(url);
+  return SITE_ADAPTERS.filter(
+    (adapter) =>
+      (hostname ? adapter.matches?.(hostname) : false) ||
+      adapter.matchesDocument?.(document, url),
+  );
 }
 
 /** Every adapter's human-only interstitial titles, trimmed and lowercased. */

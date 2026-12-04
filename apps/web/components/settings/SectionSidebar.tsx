@@ -17,38 +17,42 @@ export default async function SectionSidebar({
   const { t } = await useTranslation();
 
   return (
-    <aside className="flex h-[calc(100vh-64px)] w-60 flex-col gap-4 overflow-y-auto p-4 xl:w-72">
-      <ul className="text-sm">
-        <SidebarItem
-          logo={<ArrowLeft className="size-4" />}
-          name={t("settings.back_to_app")}
-          path="/dashboard/bookmarks"
+    <aside className="flex h-full w-full flex-col overflow-hidden bg-[var(--kk-s0)]">
+      <div className="sidebar-scrollbar flex flex-1 flex-col gap-4 overflow-y-auto px-2 py-2.5">
+        <ul className="text-[12.5px]">
+          <SidebarItem
+            logo={<ArrowLeft className="size-3.5" />}
+            name={t("settings.back_to_app")}
+            path="/dashboard/bookmarks"
+          />
+        </ul>
+        {groups.map((group, index) => (
+          <div key={group.label ?? index} className="space-y-1">
+            {group.label && (
+              <h2 className="px-2 text-[11px] font-semibold text-[var(--kk-text-3)]">
+                {group.label}
+              </h2>
+            )}
+            <ul className="space-y-0.5 text-[12.5px]">
+              {group.items.map((item) => (
+                <SidebarItem
+                  key={item.path}
+                  logo={item.icon}
+                  name={item.name}
+                  path={item.path}
+                  matchSubPaths
+                />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-[var(--kk-border-sub)] px-2.5 py-1.5">
+        <SidebarVersion
+          serverVersion={serverConfig.serverVersion}
+          changeLogVersion={serverConfig.changelogVersion}
         />
-      </ul>
-      {groups.map((group, index) => (
-        <div key={group.label ?? index} className="space-y-1">
-          {group.label && (
-            <h2 className="px-3 text-xs font-medium text-muted-foreground">
-              {group.label}
-            </h2>
-          )}
-          <ul className="space-y-0.5 text-sm">
-            {group.items.map((item) => (
-              <SidebarItem
-                key={item.path}
-                logo={item.icon}
-                name={item.name}
-                path={item.path}
-                matchSubPaths
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
-      <SidebarVersion
-        serverVersion={serverConfig.serverVersion}
-        changeLogVersion={serverConfig.changelogVersion}
-      />
+      </div>
     </aside>
   );
 }

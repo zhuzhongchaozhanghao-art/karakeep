@@ -4,6 +4,7 @@ import type { BookmarksLayoutTypes } from "@/lib/userLocalSettings/types";
 import type { ReactNode } from "react";
 import { useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ButtonWithTooltip } from "@/components/ui/button";
 import {
   Tooltip,
@@ -16,6 +17,7 @@ import { BOOKMARK_DRAG_MIME } from "@/lib/bookmark-drag";
 import useBulkActionsStore from "@/lib/bulkActions";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
+import { useWorkbenchStore } from "@/lib/store/useWorkbenchStore";
 import {
   bookmarkLayoutSwitch,
   useBookmarkDisplaySettings,
@@ -835,11 +837,66 @@ function CompactView({
 
 export function BookmarkLayoutAdaptingCard(props: Props) {
   const layout = useBookmarkLayout();
+  const router = useRouter();
+  const isBulkEditEnabled = useBulkActionsStore((s) => s.isBulkEditEnabled);
+  const selectBookmark = useWorkbenchStore((s) => s.selectBookmark);
 
-  return bookmarkLayoutSwitch(layout, {
-    masonry: <GridView layout={layout} {...props} />,
-    grid: <GridView layout={layout} {...props} />,
-    list: <ListView {...props} />,
-    compact: <CompactView {...props} />,
-  });
+  const handleCardClickCapture = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (isBulkEditEnabled) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      if (window.getSelection()?.toString()) {
+        return;
+      }
+      const target = e.target as Element;
+      if (target.closest("button, input, textarea, [role='menuitem']")) {
+        return;
+      }
+      const anchor = target.closest("a");
+      if (anchor) {
+        const href = anchor.getAttribute("href") ?? "";
+        const isExternal = anchor.getAttribute("target") === "_blank";
+        const isTagLink = href.startsWith("/dashboard/tags/");
+        const isPreviewLink = href.startsWith("/dashboard/preview/");
+        if (isTagLink || isExternal) {
+          return;
+        }
+        if (isPreviewLink) {
+          e.preventDefault();
+        }
+      }
+      selectBookmark(props.bookmark.id, { openInspector: true });
+    },
+    [isBulkEditEnabled, props.bookmark.id, selectBookmark],
+  );
+
+  const handleCardDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (isBulkEditEnabled) return;
+      const target = e.target as Element;
+      if (target.closest("button, input, textarea, [role='menuitem']")) {
+        return;
+      }
+      router.push(`/dashboard/preview/${props.bookmark.id}`);
+    },
+    [isBulkEditEnabled, props.bookmark.id, router],
+  );
+
+  return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div
+      onClickCapture={handleCardClickCapture}
+      onDoubleClick={handleCardDoubleClick}
+      className={cn("cursor-pointer rounded-lg", props.className)}
+    >
+      {bookmarkLayoutSwitch(layout, {
+        masonry: <GridView layout={layout} {...props} className={undefined} />,
+        grid: <GridView layout={layout} {...props} className={undefined} />,
+        list: <ListView {...props} className={undefined} />,
+        compact: <CompactView {...props} className={undefined} />,
+      })}
+    </div>
+  );
 }

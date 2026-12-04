@@ -9,7 +9,7 @@ import { parseHTML } from "linkedom";
 
 import { stripNonContentMarkupForDom } from "./htmlPreprocess";
 import type { ReaderViewAssessment } from "./readerViewAssessment";
-import { getSiteAdapters } from "./sites";
+import { getSiteAdaptersForDocument } from "./sites";
 import {
   assessReaderView,
   unavailableReaderViewAssessment,
@@ -128,6 +128,7 @@ function parseSourceDocument(html: string, url: string): Document {
  */
 const LAZY_SRC_ATTRS = [
   "data-src",
+  "data-orig-src",
   "data-actualsrc",
   "data-srv",
   "data-original",
@@ -236,13 +237,17 @@ export function extractReadableContent(
   const purifyWindow = new JSDOM("").window;
   try {
     normalizeLazyLoadImages(sourceDocument);
-    for (const adapter of getSiteAdapters(url)) {
-      adapter.prepareDocument?.(sourceDocument);
+    const matchingAdapters = getSiteAdaptersForDocument(url, sourceDocument);
+    for (const adapter of matchingAdapters) {
+      adapter.prepareDocument?.(sourceDocument, url);
     }
     const purify = DOMPurify(purifyWindow);
-    // Defuddle clones internally and leaves `sourceDocument` intact;
-    // Readability mutates its input, so only the fallback clones the document.
+    // Site-specific DOM extractors run first (e.g. Discourse forum threads),
+    // falling back to Defuddle (which clones internally) and Readability.
     const extractors = [
+      ...matchingAdapters
+        .filter((adapter) => !!adapter.extractContent)
+        .map((adapter) => () => adapter.extractContent!(sourceDocument, url)),
       () => runDefuddle(sourceDocument, url),
       // Fallback for the rare pages where Defuddle extracts nothing.
       () => runReadability(sourceDocument, url),

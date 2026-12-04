@@ -27,7 +27,13 @@ async function loadSlot(
  * `MetascraperSlot`). Site rules (and their heavy dependencies) are only
  * loaded when an adapter matches.
  */
-export async function buildMetascraperParser(adapters: SiteAdapter[]) {
+export async function buildMetascraperParser(
+  adapters: SiteAdapter[],
+  url: string,
+) {
+  const useContentImagesOnly = adapters.some((adapter) =>
+    adapter.useContentImagesOnly?.(url),
+  );
   const [beforeDate, afterDate, beforeImage] = await Promise.all([
     loadSlot(adapters, "before-date"),
     loadSlot(adapters, "after-date"),
@@ -46,7 +52,7 @@ export async function buildMetascraperParser(adapters: SiteAdapter[]) {
     metascraperTitle(),
     metascraperDescription(),
     ...beforeImage,
-    metascraperImage(),
+    ...(useContentImagesOnly ? [] : [metascraperImage()]),
     metascraperSafeFavicon(),
     metascraperUrl(),
   ]);
