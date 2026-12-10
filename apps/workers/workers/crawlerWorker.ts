@@ -70,6 +70,7 @@ import { getRateLimitClient } from "@karakeep/shared/ratelimiting";
 import { tryCatch } from "@karakeep/shared/tryCatch";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { usesLocalForumCover } from "@karakeep/shared/utils/url";
+import { hasXPostMarkup } from "@karakeep/shared/utils/xPost";
 import { WebhooksService } from "@karakeep/trpc/models/webhooks.service";
 
 import type { CrawlContext, Crawler, UrlProbeResult } from "./crawler/common";
@@ -104,6 +105,7 @@ import {
 } from "./utils/html/metadataResolver";
 import { applyChallengePageAssessment } from "./utils/html/readerViewAssessment";
 import { getSiteAdapters } from "./utils/html/sites";
+import { localizeXPostHtmlMedia } from "./utils/xMedia";
 
 const crawler: Crawler = serverConfig.sandbox.url
   ? remoteCrawler
@@ -282,6 +284,7 @@ async function runCrawler(
     imageAssetId: oldImageAssetId,
     fullPageArchiveAssetId: oldFullPageArchiveAssetId,
     contentAssetId: oldContentAssetId,
+    xMediaAssetIds: oldXMediaAssetIds,
     precrawledArchiveAssetId,
     probeMetadataAt,
   } = await getBookmarkDetails(bookmarkId);
@@ -400,6 +403,7 @@ async function runCrawler(
         pdfAssetId: oldPdfAssetId,
         imageAssetId: oldImageAssetId,
         contentAssetId: oldContentAssetId,
+        xMediaAssetIds: oldXMediaAssetIds,
       },
       precrawledArchiveAssetId,
       forceStorePdf: storePdf ?? false,
@@ -663,6 +667,7 @@ interface CrawlAndParseUrlArgs {
     pdfAssetId: string | undefined;
     imageAssetId: string | undefined;
     contentAssetId: string | undefined;
+    xMediaAssetIds: string[];
   };
   precrawledArchiveAssetId: string | undefined;
   forceStorePdf: boolean;
@@ -793,16 +798,19 @@ const crawlAndParseUrl = traced(
     // code, and some bot walls serve their challenge page with a 200; in
     // both cases don't let that page's metadata override clean values from
     // the preflight probe.
-    const renderIsChallengePage = isLikelyChallengePage({
-      title: renderMeta.title,
-      htmlContent,
-    });
+    // 若 X 适配器已通过公开接口成功产出结构化帖子内容，则不受原始无登录外壳页拦截判断影响
+    const hasProvidedXPost = hasXPostMarkup(parsedReadableContent?.content);
+    const renderIsChallengePage =
+      !hasProvidedXPost &&
+      isLikelyChallengePage({
+        title: renderMeta.title,
+        htmlContent,
+      });
     const renderBlocked =
-      shouldRetryCrawlStatusCode(statusCode) || renderIsChallengePage;
-    const renderRedirectedToRoot = isDeepPathRedirectedToRoot(
-      ctx.url,
-      browserUrl,
-    );
+      !hasProvidedXPost &&
+      (shouldRetryCrawlStatusCode(statusCode) || renderIsChallengePage);
+    const renderRedirectedToRoot =
+      !hasProvidedXPost && isDeepPathRedirectedToRoot(ctx.url, browserUrl);
     addLogFields<"crawlerWorker.run">({
       "crawler.render_blocked": renderBlocked,
     });
@@ -863,6 +871,33 @@ const crawlAndParseUrl = traced(
       .where(eq(bookmarkLinks.id, bookmarkId));
 
     let readableContent = parsedReadableContent;
+
+    const xMediaResult = readableContent?.content
+      ? await localizeXPostHtmlMedia(readableContent.content, {
+          downloadImage: (mediaUrl) => downloadXMediaImage(ctx, mediaUrl),
+          saveImageAsset: async (image, metadata) => {
+            const assetId = await saveBufferAsset(
+              ctx,
+              "X post media",
+              image,
+              metadata,
+            );
+            if (assetId) {
+              uncommitted.defer(() => silentDeleteAsset(userId, assetId));
+            }
+            return assetId;
+          },
+          onAbortCheck: () => abortSignal.throwIfAborted(),
+          log,
+        })
+      : {
+          localized: false,
+          htmlContent: "",
+          savedAssets: [],
+        };
+    if (xMediaResult.localized && readableContent) {
+      readableContent = { content: xMediaResult.htmlContent };
+    }
 
     const [screenshotAssetInfo, pdfAssetInfo, htmlContentAssetInfo, banner] =
       await raceWith(
@@ -963,6 +998,27 @@ const crawlAndParseUrl = traced(
       ) {
         txn.delete(assets).where(eq(assets.id, oldAssets.imageAssetId)).run();
         assetIdsToDelete.push(oldAssets.imageAssetId);
+      }
+      if (xMediaResult.localized) {
+        // 重新抓取 X 帖子时清理旧的 X 媒体资产记录，并写入本次本地化的媒体资产
+        for (const oldXMediaAssetId of oldAssets.xMediaAssetIds) {
+          txn.delete(assets).where(eq(assets.id, oldXMediaAssetId)).run();
+          assetIdsToDelete.push(oldXMediaAssetId);
+        }
+        for (const xMediaAsset of xMediaResult.savedAssets) {
+          txn
+            .insert(assets)
+            .values({
+              id: xMediaAsset.assetId,
+              bookmarkId,
+              userId,
+              assetType: AssetTypes.BOOKMARK_ASSET,
+              contentType: xMediaAsset.contentType,
+              size: xMediaAsset.size,
+              fileName: xMediaAsset.fileName,
+            })
+            .run();
+        }
       }
       if (htmlContentAssetInfo.result === "stored") {
         updateAsset(
@@ -1342,12 +1398,12 @@ function decodeDataUriImage(ctx: CrawlContext, url: string) {
   return { image: asset, contentType };
 }
 
-async function fetchImage(ctx: CrawlContext, url: string) {
-  const { contentType, body } = await crawler.fetchAsset(
-    ctx,
-    url,
-    "banner image",
-  );
+async function fetchImage(
+  ctx: CrawlContext,
+  url: string,
+  fileType = "banner image",
+) {
+  const { contentType, body } = await crawler.fetchAsset(ctx, url, fileType);
   const maxBytes = serverConfig.maxAssetSizeMb * 1024 * 1024;
   // Grows in place as chunks arrive, so the banner is never held twice in memory.
   const buffer = new ArrayBuffer(0, { maxByteLength: maxBytes });
@@ -1364,6 +1420,17 @@ async function fetchImage(ctx: CrawlContext, url: string) {
     bytes.set(Buffer.from(chunk), offset);
   }
   return { image: Buffer.from(buffer, 0, buffer.byteLength), contentType };
+}
+
+/** 下载单张 X 帖子媒体图片（失败时记录日志并跳过，超时中止则继续抛出以便重试） */
+async function downloadXMediaImage(ctx: CrawlContext, url: string) {
+  try {
+    return await fetchImage(ctx, url, "X post media");
+  } catch (e) {
+    ctx.log.warn(`Failed to download X post media image: ${e}`);
+    ctx.abortSignal.throwIfAborted();
+    return null;
+  }
 }
 
 /**

@@ -29,6 +29,7 @@ import {
 } from "@karakeep/shared-server";
 import serverConfig from "@karakeep/shared/config";
 import { tryCatch } from "@karakeep/shared/tryCatch";
+import { extractXStatusId, isXStatusUrl } from "@karakeep/shared/utils/xPost";
 
 import type {
   CrawlContext,
@@ -135,9 +136,12 @@ export async function parsePage(
   ) {
     return null;
   }
+  // 若 X 帖子在无登录浏览器中被重定向到登录页或首页，保留原始状态 URL 供 X 适配器解析
+  const parseUrl =
+    isXStatusUrl(ctx.url) && !extractXStatusId(page.url) ? ctx.url : page.url;
   const parsed = await runParseSubprocess(
     page.htmlContent,
-    page.url,
+    parseUrl,
     jobId,
     abortSignal,
     runProxy,

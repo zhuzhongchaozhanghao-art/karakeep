@@ -1459,6 +1459,23 @@
     "note_title_label": "Title (optional)",
     "collapse_section": "Collapse",
     "expand_section": "Expand",
+    "x": {
+      "saved_locally": "Saved locally",
+      "open_original_post": "Open original post",
+      "open_quoted_post": "Open quoted post",
+      "open_local_image": "Preview image {{index}}",
+      "image_preview_title": "Local image preview",
+      "image_preview_description": "Viewing locally saved image {{current}} of {{total}}",
+      "previous_image": "Previous image",
+      "next_image": "Next image",
+      "open_asset_in_new_tab": "Open local image",
+      "video_poster_badge": "Video",
+      "gif_poster_badge": "GIF",
+      "no_local_content_title": "Local post preview unavailable",
+      "no_local_content_description": "This X post doesn't have locally saved content or media yet. You can open the original post or load the live X embed.",
+      "load_live_embed": "Load live X embed",
+      "back_to_local_notice": "Hide live embed"
+    },
     "attachments": {
       "add_banner": "Add banner image",
       "upload_file": "Upload file",

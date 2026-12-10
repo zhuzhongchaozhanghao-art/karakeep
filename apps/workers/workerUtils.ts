@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { db, KarakeepDBTransaction } from "@karakeep/db";
 import { assets, AssetTypes, bookmarks } from "@karakeep/db/schema";
+import { X_MEDIA_ASSET_FILENAME_PREFIX } from "@karakeep/shared/utils/xPost";
 
 type DBAssetType = typeof assets.$inferInsert;
 export function updateAsset(
@@ -54,5 +55,13 @@ export async function getBookmarkDetails(bookmarkId: string) {
     contentAssetId: bookmark.assets.find(
       (a) => a.assetType == AssetTypes.LINK_HTML_CONTENT,
     )?.id,
+    // 收集此前抓取保存的 X 帖子本地媒体资产，便于重新抓取时清理旧文件
+    xMediaAssetIds: bookmark.assets
+      .filter(
+        (a) =>
+          a.assetType == AssetTypes.BOOKMARK_ASSET &&
+          a.fileName?.startsWith(X_MEDIA_ASSET_FILENAME_PREFIX),
+      )
+      .map((a) => a.id),
   };
 }

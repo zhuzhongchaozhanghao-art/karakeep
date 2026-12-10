@@ -1336,6 +1336,23 @@
     "note_title_label": "标题（可选）",
     "collapse_section": "折叠",
     "expand_section": "展开",
+    "x": {
+      "saved_locally": "本地已保存",
+      "open_original_post": "打开原帖",
+      "open_quoted_post": "打开引用原帖",
+      "open_local_image": "预览第 {{index}} 张图片",
+      "image_preview_title": "图片本地预览",
+      "image_preview_description": "正在查看本地保存的图片（第 {{current}} / {{total}} 张）",
+      "previous_image": "上一张图片",
+      "next_image": "下一张图片",
+      "open_asset_in_new_tab": "打开本地原图",
+      "video_poster_badge": "视频",
+      "gif_poster_badge": "GIF",
+      "no_local_content_title": "暂无本地帖子预览",
+      "no_local_content_description": "该 X 帖子尚未在本地保存正文或媒体内容。您可以直接打开原帖，或按需加载在线 X 嵌入视图。",
+      "load_live_embed": "加载在线 X 嵌入",
+      "back_to_local_notice": "收起在线嵌入"
+    },
     "attachments": {
       "add_banner": "添加横幅图片",
       "upload_file": "上传文件",
